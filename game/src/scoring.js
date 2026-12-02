@@ -64,9 +64,7 @@ export function shearPayout(scoring, kills) {
   return { total, label };
 }
 
-// Combo Fuse decay; when it empties the multiplier falls back to the
-// locked wire's tier (x1 with no wire), NOT to x1 unconditionally — a graze
-// bonus above the wire tier is what the fuse protects.
+// Fuse decay: mult falls back to the locked wire's tier, not x1 unconditionally.
 export function tickFuse(scoring, dt) {
   if (scoring.fuseT > 0) {
     scoring.fuseT -= dt;
@@ -103,9 +101,7 @@ export function updateCores(G, dt) {
 }
 
 export function formatScore(n) {
-  // Zero-padded 6-digit score with a comma separator (014,850) so the HUD
-  // reads like the popups and the Game Over card (Rev 5 fix — Rev 4 showed
-  // bare 014850 / 034200).
+  // Zero-padded 6-digit score with comma (014,850); Rev 5 fixed bare digits.
   const s = String(Math.floor(n)).padStart(6, '0');
   return s.length > 3 ? s.slice(0, s.length - 3) + ',' + s.slice(-3) : s;
 }

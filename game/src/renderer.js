@@ -1,5 +1,10 @@
-// renderer.js — Canvas 2D foundry deck, hazard rails, outlined sprites, VFX.
-import { CONDUITS, CONDUIT_R, DECK, ENEMIES, GRAZE_HALO, GRATE_XS, HATCH_GATES, PAL } from './constants.js';
+// renderer.js — foundry deck, sprites, VFX.
+import { CONDUITS, CONDUIT_R, DECK, ENEMIES, GRAZE_HALO, GRATE_XS, HATCH_GATES, PAL, SUB_BAYS } from './constants.js';
+
+// Shared canvas font shorthand (Rev 13).
+const F = (w, s) => `${w} ${s}px "Trebuchet MS", Verdana, sans-serif`;
+// Shared shadow setup (Rev 13): replaces the
+function SH(ctx, c, b) { ctx.shadowColor = c; ctx.shadowBlur = b; }
 import { clamp, mulberry32 } from './rng.js';
 
 function outline(ctx, width) {
@@ -8,7 +13,7 @@ function outline(ctx, width) {
   ctx.lineJoin = 'round';
 }
 
-// Jagged lightning bolt: 6-9 displaced vertices, hot-white core + bloom (seeded).
+// Jagged lightning bolt: 6-9 displaced
 function drawLightningBolt(ctx, x1, y1, x2, y2, rng, color, width, disp) {
   const dx = x2 - x1, dy = y2 - y1;
   const len = Math.hypot(dx, dy) || 1;
@@ -38,7 +43,7 @@ function drawLightningBolt(ctx, x1, y1, x2, y2, rng, color, width, disp) {
   trace(width * 0.7, '#ffffff', 0.95);
 }
 
-// Wave-keyed light pools under the perimeter vents (cyan/amber/crimson).
+// Wave-keyed light pools under the perimeter
 function drawVentWash(ctx, G) {
   const wave = G.waves.wave;
   const col = wave <= 2 ? '78,242,255' : wave <= 4 ? '255,176,46' : '255,59,78';
@@ -55,18 +60,49 @@ function drawVentWash(ctx, G) {
   ctx.restore();
 }
 
-// Floor bay stencil, alpha 0.20 steel-blue (Rev 10).
-function drawBayStencil(ctx, G) {
+// Rev 17: circular floor seal drawn at runtime ABOVE the baked deck
+// texture, so no plate seam or rivet can stamp inside the circle.
+// Centre (640,600), r=40, from the SUB_BAYS seal entry.
+function drawFloorSeal(ctx) {
+  const b = SUB_BAYS.find((s) => s.seal);
+  if (!b) return;
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = b.w / 2;
   ctx.save();
-  ctx.globalAlpha = 0.2;
-  ctx.fillStyle = '#3b4b66';
-  ctx.font = '700 26px Trebuchet MS, Verdana, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(`BAY ${String(G.waves.wave).padStart(2, '0')}`, 640, 560);
+  ctx.fillStyle = '#05080e';
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(200,210,224,0.22)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(cx, cy, r - 8, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#3a4358'; ctx.lineWidth = 2; // turbine ticks
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * (r - 16), cy + Math.sin(a) * (r - 16));
+    ctx.lineTo(cx + Math.cos(a) * (r - 9), cy + Math.sin(a) * (r - 9));
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
-// Indicator pips on the power-bus channels (Rev 10).
+// Floor-seal stencil, machined steel-blue (Rev 17: #536b8c + dark bevel,
+// readable at 768x480; drawn over the runtime seal, never under a rivet).
+function drawBayStencil(ctx, G) {
+  const b = SUB_BAYS.find((s) => s.seal);
+  const cx = b ? b.x + b.w / 2 : 640, cy = b ? b.y + b.h / 2 : 600;
+  ctx.save();
+  ctx.font = F(700, 15);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.fillText(`BAY ${String(G.waves.wave).padStart(2, '0')}`, cx, cy + 1);
+  ctx.globalAlpha = 0.95;
+  ctx.fillStyle = '#536b8c';
+  ctx.fillText(`BAY ${String(G.waves.wave).padStart(2, '0')}`, cx, cy);
+  ctx.restore();
+}
+
+// Indicator pips on the power-bus channels
 function drawBusPips(ctx, G) {
   const { bar } = ventColors(G.waves.wave);
   ctx.save();
@@ -79,8 +115,7 @@ function drawBusPips(ctx, G) {
   ctx.restore();
 }
 
-// Open-hatch doorway light cones (Rev 12): drawn UNDER the vent housings,
-// only when an enemy is by the gate, tightened inside the threshold.
+// Open-hatch light cones (Rev 12): drawn UNDER
 function drawHatchCones(ctx, G) {
   for (let i = 0; i < HATCH_GATES.length; i++) {
     const g = HATCH_GATES[i];
@@ -110,9 +145,7 @@ function drawHatchCones(ctx, G) {
   }
 }
 
-// Energized Conduit power-bus pulse (Rev 12): the staged shot lights the
-// channel from its Conduit toward the wall — amber-gold while surging,
-// cyan while locked on. Only staged shots set G.busLit.
+// Energized Conduit power-bus pulse (Rev 12):
 function drawBusEnergy(ctx, G) {
   const lit = G.busLit;
   if (!lit) return;
@@ -129,41 +162,128 @@ function drawBusEnergy(ctx, G) {
   ctx.fillRect(Math.min(x0, x1), cd.y - 5, Math.abs(x1 - x0), 10);
   ctx.fillStyle = `rgba(${col},0.95)`;
   for (let k = 0; k < 3; k++) ctx.fillRect(cd.x + dir * (70 + k * 60) - 2, cd.y - 2, 4, 4);
+  // Terminal coupler (Rev 13): 4x10 px glowing
+  const cc = lit.color === 'cyan' ? '#38e8ff' : '#ffd166';
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = cc;
+  ctx.fillRect(x1 - 3, cd.y - 6, 6, 12);
+  ctx.globalAlpha = 1;
+  ctx.fillRect(x1 - 2, cd.y - 5, 4, 10);
   ctx.restore();
 }
 
-// Furnace-heat pool under the Warden (Rev 12): anchors the boss into the floor.
+// Furnace-heat pool under the Warden (Rev 16: r=120).
 function drawBossHeat(ctx, G) {
   const w = G.enemies.find((e) => e.type === 'warden' && !e.dead);
   if (!w) return;
-  const g = ctx.createRadialGradient(w.x, w.y, 4, w.x, w.y, 78);
-  g.addColorStop(0, 'rgba(255,110,40,0.11)');
+  const g = ctx.createRadialGradient(w.x, w.y, 4, w.x, w.y, 120);
+  g.addColorStop(0, 'rgba(255,110,40,0.52)');
+  g.addColorStop(0.5, 'rgba(255,90,30,0.36)');
   g.addColorStop(1, 'rgba(255,110,40,0)');
   ctx.save();
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(w.x, w.y, 78, 0, Math.PI * 2);
+  ctx.arc(w.x, w.y, 120, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
+// Rev 14: wave-keyed sub-floor glow color (rgb
+function waveGlow(G) {
+  const w = G.waves.wave;
+  return w === 2 ? '78,242,255' : w === 3 ? '255,176,46' : w >= 5 ? '255,90,40' : '255,176,46';
+}
+
+// Rev 16: luminous wave-colored sub-floor per trench.
+// bright molten core strips in the louver gaps
+function drawSubFloorGlow(ctx, G) {
+  const rgb = waveGlow(G);
+  ctx.save();
+  for (const b of SUB_BAYS) {
+    if (b.seal) continue;
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const r = Math.hypot(b.w, b.h) / 2;
+    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+    g.addColorStop(0, `rgba(${rgb},0.24)`);
+    g.addColorStop(0.6, `rgba(${rgb},0.10)`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    // Rev 17: glowing core strips in 3 segments split by the baked
+    // cross-girders (no full-width Venetian-blind bars), alpha weighted
+    // hot at the pit centre and fading toward the perimeter.
+    const g1 = b.x + b.w / 3, g2 = b.x + (2 * b.w) / 3;
+    const segs = [[b.x + 12, g1 - 5], [g1 + 5, g2 - 5], [g2 + 5, b.x + b.w - 12]];
+    for (let ly = b.y + 16; ly < b.y + b.h - 10; ly += 22) {
+      const cent = 1 - 0.45 * Math.abs(ly + 14 - cy) / (b.h / 2);
+      for (const [sx0, sx1] of segs) {
+        ctx.fillStyle = `rgba(${rgb},${(0.24 * cent).toFixed(3)})`;
+        ctx.fillRect(sx0, ly + 8, sx1 - sx0, 12);
+        ctx.fillStyle = `rgba(${rgb},${(0.45 * cent).toFixed(3)})`;
+        ctx.fillRect(sx0, ly + 13, sx1 - sx0, 2);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+// Rev 14: additive light pools — shear beam,
+function drawLightPools(ctx, G) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const pool = (x, y, r, rgb, a) => {
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, `rgba(${rgb},${a})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  };
+  if (G.shearFx && G.shearFx.t > 0) {
+    const { x1, y1, x2, y2 } = G.shearFx;
+    for (const t of [0.25, 0.5, 0.75]) pool(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, 80, '78,242,255', 0.32);
+    for (const p of G.shearFx.pins) pool(p.x, p.y, 55, '78,242,255', 0.3);
+  }
+  for (const p of G.wire.pins) pool(p.x, p.y, 55, waveGlow(G), 0.3);
+  if (G.state === 'gameover') pool(G.player.x, G.player.y, 110, '255,122,26', 0.35);
+  ctx.restore();
+}
+
+// Rev 14: drifting foundry embers — fixed
+function drawEmbers(ctx, G) {
+  const rng = mulberry32(0xe14b);
+  const rgb = waveGlow(G);
+  ctx.save();
+  ctx.shadowColor = `rgba(${rgb},1)`;
+  ctx.shadowBlur = 5;
+  for (let i = 0; i < 34; i++) {
+    const x = 60 + rng() * 1160, y = 110 + rng() * 630;
+    ctx.globalAlpha = 0.35 + rng() * 0.55;
+    ctx.fillStyle = rng() < 0.75 ? '#ffb02e' : '#ffe9b0';
+    ctx.beginPath(); ctx.arc(x, y, 1 + rng() * 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawDeck(ctx, G) {
-  // Deck, then cones UNDER the vents (Rev 12), vents (housings re-stamped
-  // crisp), bus energy, boss heat, hatches, scars.
+  // Deck, sub-floor glow, cones, vents, bus,
   ctx.drawImage(G.deckTex, 0, 0);
+  drawFloorSeal(ctx); // Rev 17: runtime seal above baked seams/rivets
+  drawSubFloorGlow(ctx, G);
   drawHatchCones(ctx, G);
   drawVents(ctx, G);
   drawBusPips(ctx, G);
   drawBusEnergy(ctx, G);
   drawBossHeat(ctx, G);
+  drawLightPools(ctx, G);
   drawVentWash(ctx, G);
   drawBayStencil(ctx, G);
   drawWaveGlow(ctx, G);
+  drawEmbers(ctx, G);
   drawHatchDoors(ctx, G);
   drawScars(ctx, G);
 }
 
-// Wave-keyed vent glow: 4 bars per grate, per-frame in the wave color.
+// Wave-keyed vent glow: 4 bars per grate,
 function ventColors(wave) {
   if (wave <= 2) return { bar: '#4ef2ff', top: '#bff6ff' };
   if (wave <= 4) return { bar: '#ffb02e', top: '#ffe9b0' };
@@ -172,7 +292,7 @@ function ventColors(wave) {
 function drawVents(ctx, G) {
   const { bar, top } = ventColors(G.waves.wave);
   ctx.save();
-  // Restamp the housings (Rev 12): baked housings sit under the cones.
+  // Restamp the housings (Rev 12): baked
   for (const gx of GRATE_XS) {
     for (const gy of [DECK.y + 16, DECK.y + DECK.h - 16]) {
       ctx.fillStyle = '#0a0e16';
@@ -183,8 +303,7 @@ function drawVents(ctx, G) {
       for (let i = 0; i < 4; i++) ctx.fillRect(gx - 38 + i * 20, gy - 4, 12, 8);
     }
   }
-  ctx.shadowColor = bar;
-  ctx.shadowBlur = 9;
+  SH(ctx, bar, 9);
   ctx.fillStyle = bar;
   for (const gx of GRATE_XS) {
     for (const gy of [DECK.y + 16, DECK.y + DECK.h - 16]) {
@@ -201,7 +320,7 @@ function drawVents(ctx, G) {
   ctx.restore();
 }
 
-// KILN-MORTAR lob arcs: dashed amber arc muzzle -> ring (e.lobArc).
+// KILN-MORTAR lob arcs: dashed amber arc
 export function drawLobArcs(ctx, G) {
   for (const e of G.enemies) {
     if (e.type !== 'mortar' || !e.lobArc || e.dead) continue;
@@ -209,7 +328,7 @@ export function drawLobArcs(ctx, G) {
     const my = e.y + Math.sin(e.angle) * 24;
     const tx = e.lobArc.x;
     const ty = e.lobArc.y;
-    // Control point: bulge the arc upward (high lob).
+    // Control point: bulge the arc upward
     const cx = (mx + tx) / 2;
     const cy = Math.min(my, ty) - 40;
     ctx.save();
@@ -222,8 +341,7 @@ export function drawLobArcs(ctx, G) {
     ctx.stroke();
     ctx.setLineDash([]);
     // Muzzle flash at the barrel tip.
-    ctx.shadowColor = '#ff7a1a';
-    ctx.shadowBlur = 12;
+    SH(ctx, '#ff7a1a', 12);
     ctx.fillStyle = '#ffb02e';
     ctx.beginPath();
     ctx.arc(mx, my, 5, 0, Math.PI * 2);
@@ -232,8 +350,7 @@ export function drawLobArcs(ctx, G) {
     ctx.beginPath();
     ctx.arc(mx, my, 2, 0, Math.PI * 2);
     ctx.fill();
-    // Mid-flight mortar shell (Rev 10).
-    // at 55% along the lob arc so the arc reads as a live projectile.
+    // Mid-flight mortar shell (Rev 10): 55%
     const qp = (t) => {
       const u = 1 - t;
       return [u * u * mx + 2 * u * t * cx + t * t * tx, u * u * my + 2 * u * t * cy + t * t * ty];
@@ -246,8 +363,7 @@ export function drawLobArcs(ctx, G) {
     }
     const [sx, sy] = qp(0.55);
     ctx.globalAlpha = 0.9;
-    ctx.shadowColor = '#ff5a1f';
-    ctx.shadowBlur = 10;
+    SH(ctx, '#ff5a1f', 10);
     dot(sx, sy, 6.5, '#ff5a1f');
     ctx.shadowBlur = 0;
     dot(sx, sy, 4, '#fff3c4');
@@ -256,7 +372,7 @@ export function drawLobArcs(ctx, G) {
   }
 }
 
-// Wave-keyed corner glow (low alpha — strong gradients bloat the PNG).
+// Wave-keyed corner glow (low alpha — strong
 function drawWaveGlow(ctx, G) {
   const wave = G.waves.wave;
   ctx.save();
@@ -294,7 +410,7 @@ function drawWaveGlow(ctx, G) {
   ctx.restore();
 }
 
-// Perimeter spawn hatch doors: sliding double shutters + amber strobe.
+// Perimeter spawn hatch doors: sliding double
 function drawHatchDoors(ctx, G) {
   for (let i = 0; i < HATCH_GATES.length; i++) {
     const g = HATCH_GATES[i];
@@ -303,12 +419,12 @@ function drawHatchDoors(ctx, G) {
     const open = staged ? 1 : Math.min(1, flash / 0.75);
     const slide = open * 24;
     ctx.save();
-    // Shutter panels: dark steel with a brass edge, sliding apart.
+    // Shutter panels: dark steel with a brass
     ctx.fillStyle = '#1a2030';
     ctx.strokeStyle = PAL.railBrass;
     ctx.lineWidth = 1.5;
     if (g.o === 'h') {
-      // Left panel slides left, right panel slides right.
+      // Left panel slides left, right panel
       ctx.beginPath();
       ctx.roundRect(g.x - 14 - slide, g.y - 7, 14, 14, 2);
       ctx.fill();
@@ -318,7 +434,7 @@ function drawHatchDoors(ctx, G) {
       ctx.fill();
       ctx.stroke();
     } else {
-      // Top panel slides up, bottom panel slides down.
+      // Top panel slides up, bottom panel
       ctx.beginPath();
       ctx.roundRect(g.x - 7, g.y - 14 - slide, 14, 14, 2);
       ctx.fill();
@@ -328,13 +444,11 @@ function drawHatchDoors(ctx, G) {
       ctx.fill();
       ctx.stroke();
     }
-    // Amber strobe bars glow while the door is open (cones drawn earlier,
-    // under the vents — see drawHatchCones).
+    // Amber strobe bars glow while the door is
     if (open > 0.25) {
       ctx.save();
       ctx.globalAlpha = 0.25 + 0.4 * open;
-      ctx.shadowColor = '#ffb02e';
-      ctx.shadowBlur = 6;
+      SH(ctx, '#ffb02e', 6);
       ctx.fillStyle = '#ffb02e';
       if (g.o === 'h') {
         ctx.fillRect(g.x - 18, g.y - 2, 12, 4);
@@ -349,7 +463,7 @@ function drawHatchDoors(ctx, G) {
   }
 }
 
-// Cooling plasma scorch scars: dark gouge rimmed by ember-orange heat edges.
+// Cooling plasma scorch scars: dark gouge
 export function drawScars(ctx, G) {
   for (const s of G.scars) {
     const cool = 1 - s.age / s.maxAge; // 1 = fresh/hot, 0 = fully cooled
@@ -359,7 +473,7 @@ export function drawScars(ctx, G) {
     const nx = -dy / len;
     const ny = dx / len;
     ctx.save();
-    // Tapered charred gouge + ember core (Rev 11).
+    // Tapered charred gouge + ember core (Rev
     const mx = (s.x1 + s.x2) / 2, my = (s.y1 + s.y2) / 2;
     const lens = (w) => {
       ctx.beginPath();
@@ -376,7 +490,7 @@ export function drawScars(ctx, G) {
     ctx.fillStyle = '#ff6a1a';
     lens(1.5);
     ctx.fill();
-    // Tiny drifting ember sparks along the seam (seeded positions, deterministic).
+    // Tiny drifting ember sparks along the
     ctx.globalAlpha = 0.9 * cool;
     ctx.fillStyle = '#ffb347';
     for (let i = 0; i < 4; i++) {
@@ -392,7 +506,7 @@ export function drawScars(ctx, G) {
   }
 }
 
-// Cast ground shadow under a sprite: dark ellipse offset down-right.
+// Cast ground shadow under a sprite: dark
 function drawShadow(ctx, x, y, rx, ry) {
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.38)';
@@ -403,28 +517,38 @@ function drawShadow(ctx, x, y, rx, ry) {
 }
 
 export function drawPatchesRings(ctx, G) {
-  // Molten slag patches (dangerous floor).
+  // Molten slag patches (dangerous floor) —
   for (const pt of G.patches) {
     const a = 0.55 * (1 - pt.t / pt.dur) + 0.15;
-    ctx.globalAlpha = a;
-    ctx.fillStyle = '#ff5a1e';
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = a * 0.8;
-    ctx.fillStyle = '#ffb02e';
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, pt.r * 0.55, 0, Math.PI * 2);
-    ctx.fill();
+    const g = ctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, pt.r);
+    g.addColorStop(0, `rgba(255,243,196,${a})`);
+    g.addColorStop(0.35, `rgba(255,176,46,${a * 0.9})`);
+    g.addColorStop(0.7, `rgba(255,90,30,${a * 0.75})`);
+    g.addColorStop(1, 'rgba(255,90,30,0)');
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = a * 0.9;
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * 0.82, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * 0.3, 0, Math.PI * 2); ctx.fill();
+    const srng = mulberry32(((pt.x * 31 + pt.y * 17) >>> 0)); // spark spray, seeded
+    for (let i = 0; i < 8; i++) {
+      const sa = srng() * Math.PI * 2, sd = pt.r * (0.85 + srng() * 0.35);
+      ctx.globalAlpha = a * (0.5 + srng() * 0.5);
+      ctx.fillStyle = srng() < 0.5 ? '#ffb02e' : '#ffe9b0';
+      ctx.beginPath(); ctx.arc(pt.x + Math.cos(sa) * sd, pt.y + Math.sin(sa) * sd, 1.5 + srng() * 1.5, 0, Math.PI * 2); ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
-  // Expanding hazard rings: cross-hatched disc, fuse sweep, bold ring.
+  // Expanding hazard rings: cross-hatched
   let minLeft = Infinity;
   for (const r of G.rings) if (r.t < r.fuse) minLeft = Math.min(minLeft, r.fuse - r.t);
   for (const r of G.rings) {
     const grow = r.t / r.fuse;
     ctx.save();
-    // Cross-hatch fill, clipped to the ring disc.
+    // Cross-hatch fill, clipped to the ring
     ctx.beginPath();
     ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
     ctx.clip();
@@ -446,12 +570,11 @@ export function drawPatchesRings(ctx, G) {
     }
     ctx.restore();
     ctx.save();
-    // Glowing inner fuse sweep: an arc that fills as the fuse burns down.
+    // Glowing inner fuse sweep: an arc that
     ctx.globalAlpha = 0.95;
     ctx.strokeStyle = '#ffb02e';
     ctx.lineWidth = 5;
-    ctx.shadowColor = '#ff7a1a';
-    ctx.shadowBlur = 10;
+    SH(ctx, '#ff7a1a', 10);
     ctx.beginPath();
     ctx.arc(r.x, r.y, r.r * 0.62, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * grow);
     ctx.stroke();
@@ -464,15 +587,14 @@ export function drawPatchesRings(ctx, G) {
     ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
-    // Fuse countdown while arming; detonated rings become slag patches.
+    // Fuse countdown while arming; detonated
     if (r.t < r.fuse) {
       const left = r.fuse - r.t;
       if (left <= 0.35 && left === minLeft) { // most imminent: rim flare + core ring
         ctx.globalAlpha = 0.9;
         ctx.strokeStyle = '#fff3c4';
         ctx.lineWidth = 5;
-        ctx.shadowColor = '#ff7a1a';
-        ctx.shadowBlur = 16;
+        SH(ctx, '#ff7a1a', 16);
         ctx.beginPath();
         ctx.arc(r.x, r.y, r.r - 2, 0, Math.PI * 2);
         ctx.stroke();
@@ -491,7 +613,7 @@ export function drawPatchesRings(ctx, G) {
       }
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#0b0e14';
-      ctx.font = '700 18px Trebuchet MS, Verdana, sans-serif';
+      ctx.font = F(700, 18);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.strokeText(left.toFixed(1), r.x, r.y);
@@ -502,7 +624,7 @@ export function drawPatchesRings(ctx, G) {
 }
 
 export function drawLanes(ctx, G) {
-  // ANVIL-RAM charge lanes: bold dashed crimson, pulsing.
+  // ANVIL-RAM charge lanes: bold dashed
   for (const lane of G.lanes) {
     const pulse = 0.55 + 0.45 * Math.sin(G.t * 14);
     ctx.save();
@@ -548,7 +670,7 @@ export function drawLanes(ctx, G) {
       ctx.stroke();
       ctx.restore();
     }
-    // Faint speed streaks along the lane (Rev 10).
+    // Faint speed streaks along the lane (Rev
     ctx.globalAlpha = 0.3;
     ctx.strokeStyle = '#ffb02e';
     ctx.lineWidth = 2;
@@ -565,7 +687,7 @@ export function drawLanes(ctx, G) {
   }
 }
 
-// Brass Anchor Pin flash at a detonation endpoint.
+// Brass Anchor Pin flash at a detonation
 function drawPinFlash(ctx, G, pin) {
   ctx.save();
   // Floor clamp ring + pulsing hot halo.
@@ -583,7 +705,7 @@ function drawPinFlash(ctx, G, pin) {
   ctx.arc(pin.x, pin.y, haloR, 0, Math.PI * 2);
   ctx.stroke();
   ctx.globalAlpha = 1;
-  // Jagged cyan-white discharge arcs off the collar (Rev 8).
+  // Jagged cyan-white discharge arcs off the
   const drng = mulberry32(((pin.x * 31 + pin.y * 17) >>> 0));
   for (let k = 0; k < 4; k++) {
     const a = drng() * Math.PI * 2;
@@ -591,9 +713,8 @@ function drawPinFlash(ctx, G, pin) {
     drawLightningBolt(ctx, pin.x + Math.cos(a) * r1, pin.y + Math.sin(a) * r1,
       pin.x + Math.cos(a) * r2, pin.y + Math.sin(a) * r2, drng, '#eafcff', 1.5, 4);
   }
-  // Octagonal clamp body: dark chassis, brass face, 3 px outline.
-  ctx.shadowColor = '#bff6ff';
-  ctx.shadowBlur = 10;
+  // Octagonal clamp body: dark chassis, brass
+  SH(ctx, '#bff6ff', 10);
   ctx.fillStyle = '#8a6d1f';
   outline(ctx, 3);
   ctx.beginPath();
@@ -619,7 +740,7 @@ function drawPinFlash(ctx, G, pin) {
   }
   ctx.closePath();
   ctx.fill();
-  // Bolt dots at the four cardinal octagon corners.
+  // Bolt dots at the four cardinal octagon
   ctx.fillStyle = '#3a2c00';
   for (const [bx, by] of [[0, -14], [14, 0], [0, 14], [-14, 0]]) {
     ctx.beginPath();
@@ -628,8 +749,7 @@ function drawPinFlash(ctx, G, pin) {
   }
   // Hot cyan-white energy-coil core.
   ctx.save();
-  ctx.shadowColor = '#bff6ff';
-  ctx.shadowBlur = 10;
+  SH(ctx, '#bff6ff', 10);
   ctx.fillStyle = '#bff6ff';
   ctx.beginPath();
   ctx.roundRect(pin.x - 3, pin.y - 10, 6, 20, 3);
@@ -645,11 +765,11 @@ function drawPinFlash(ctx, G, pin) {
 export function drawWire(ctx, G) {
   const wire = G.wire;
   const p = G.player;
-  // Aim line + brass reticle (Pin #2 targeting) when only Pin #1 is planted.
+  // Aim line + brass reticle (Pin #2
   if (wire.pins.length === 1 && G.state === 'play') {
     const pin = wire.pins[0];
     ctx.save();
-    // 50 px Shear Corridor preview ribbon: flat fill + dotted rails + ticks.
+    // 50 px Shear Corridor preview ribbon:
     const ax = G.input.mouseX - pin.x, ay = G.input.mouseY - pin.y;
     const al = Math.hypot(ax, ay) || 1, nx = -ay / al, ny = ax / al;
     ctx.strokeStyle = 'rgba(78,242,255,0.13)';
@@ -668,7 +788,19 @@ export function drawWire(ctx, G) {
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    // Amber corner lock-on brackets around beetles inside the band.
+    // Rev 14: crisp directional chevrons
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 3;
+    for (const t of [0.3, 0.5, 0.7]) {
+      const cx = pin.x + ax * t, cy = pin.y + ay * t;
+      const ux = ax / al, uy = ay / al;
+      ctx.beginPath();
+      ctx.moveTo(cx - ux * 9 + nx * 8, cy - uy * 9 + ny * 8);
+      ctx.lineTo(cx + ux * 7, cy + uy * 7);
+      ctx.lineTo(cx - ux * 9 - nx * 8, cy - uy * 9 - ny * 8);
+      ctx.stroke();
+    }
+    // Amber corner lock-on brackets around
     ctx.strokeStyle = '#ffb02e';
     ctx.lineWidth = 2.5;
     for (const e of G.enemies) {
@@ -686,7 +818,7 @@ export function drawWire(ctx, G) {
         ctx.stroke();
       }
     }
-    // Bold dashed aim band: translucent amber + white dashed core.
+    // Bold dashed aim band: translucent amber
     ctx.setLineDash([14, 10]);
     ctx.strokeStyle = 'rgba(255,176,46,0.3)';
     ctx.lineWidth = 6;
@@ -701,7 +833,7 @@ export function drawWire(ctx, G) {
     ctx.lineTo(G.input.mouseX, G.input.mouseY);
     ctx.stroke();
     ctx.setLineDash([]);
-    // Brass target reticle at the mouse: pulsing outer ring + crosshair.
+    // Brass target reticle at the mouse:
     const pulse = 14 + Math.sin(G.t * 6) * 2;
     ctx.globalAlpha = 0.45 + 0.3 * Math.sin(G.t * 6);
     ctx.strokeStyle = PAL.railBrass;
@@ -727,7 +859,7 @@ export function drawWire(ctx, G) {
     ctx.stroke();
     ctx.restore();
   }
-  // Live tension wire (Pin #1 -> rig): braided amber strands + bright core.
+  // Live tension wire (Pin #1 -> rig): braided
   if (wire.pins.length === 1 && G.state !== 'gameover') {
     const pin = wire.pins[0];
     const dx = p.x - pin.x;
@@ -736,8 +868,7 @@ export function drawWire(ctx, G) {
     const nx = -dy / len;
     const ny = dx / len;
     ctx.save();
-    ctx.shadowColor = '#ffb02e';
-    ctx.shadowBlur = 6;
+    SH(ctx, '#ffb02e', 6);
     ctx.strokeStyle = '#d89b2b';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -757,9 +888,15 @@ export function drawWire(ctx, G) {
     ctx.moveTo(pin.x, pin.y);
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
+    // Rev 14: white-hot crackle arcs on the
+    for (const [t, seed] of [[0.18, 0xc0a1], [0.32, 0xc0a2]]) {
+      const mx = pin.x + dx * t, my = pin.y + dy * t;
+      drawLightningBolt(ctx, mx - dx * 0.06, my - dy * 0.06, mx + dx * 0.06, my + dy * 0.06,
+        mulberry32(seed), '#eafcff', 2, 9);
+    }
     ctx.restore();
   }
-  // Locked Arc-Wire: amber (x1-x3), cyan (x4-x7), white-gold OVERLOAD (x8-x12).
+  // Locked Arc-Wire: amber (x1-x3), cyan
   if (wire.pins.length === 2) {
     const [a, b] = wire.pins;
     const mult = G.scoring.mult;
@@ -768,7 +905,7 @@ export function drawWire(ctx, G) {
     const coreW = tier === 3 ? 7 : tier === 2 ? 5 : 4;
     const glowW = tier === 3 ? 16 : tier === 2 ? 12 : 8;
     ctx.save();
-    // Node coronas at both pins for the OVERLOAD tier.
+    // Node coronas at both pins for the
     if (tier === 3) {
       const pulse = 0.6 + 0.4 * Math.sin(G.t * 8);
       for (const pin of [a, b]) {
@@ -782,8 +919,7 @@ export function drawWire(ctx, G) {
         ctx.fill();
       }
     }
-    ctx.shadowColor = col;
-    ctx.shadowBlur = tier === 3 ? 26 : 18;
+    SH(ctx, col, tier === 3 ? 26 : 18);
     ctx.strokeStyle = col;
     ctx.lineWidth = glowW;
     ctx.globalAlpha = 0.55;
@@ -806,13 +942,12 @@ export function drawWire(ctx, G) {
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
     ctx.restore();
-    // Backfeed Surge travelling along the wire toward the rig.
+    // Backfeed Surge travelling along the wire
     if (wire.surge) {
       const sx = a.x + (b.x - a.x) * wire.surge.t;
       const sy = a.y + (b.y - a.y) * wire.surge.t;
       ctx.save();
-      ctx.shadowColor = '#ff2020';
-      ctx.shadowBlur = 16;
+      SH(ctx, '#ff2020', 16);
       ctx.fillStyle = '#ff2020';
       ctx.beginPath();
       ctx.arc(sx, sy, 9, 0, Math.PI * 2);
@@ -824,7 +959,7 @@ export function drawWire(ctx, G) {
       ctx.restore();
     }
   }
-  // Brass Anchor Pins: 18 px bolted octagonal floor clamps, energy-coil core.
+  // Brass Anchor Pins: 18 px bolted octagonal
   for (const pin of wire.pins) {
     ctx.save();
     // Floor clamp ring.
@@ -841,9 +976,8 @@ export function drawWire(ctx, G) {
     ctx.arc(pin.x, pin.y, haloR, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
-    // Clamp sparks: 4 static ember dots around the pin.
-    ctx.shadowColor = '#ff7a1a';
-    ctx.shadowBlur = 6;
+    // Clamp sparks: 4 static ember dots around
+    SH(ctx, '#ff7a1a', 6);
     ctx.fillStyle = '#ff7a1a';
     for (const [ex, ey] of [[-26, -13], [24, -18], [-21, 19], [27, 12]]) {
       ctx.beginPath();
@@ -851,9 +985,8 @@ export function drawWire(ctx, G) {
       ctx.fill();
     }
     ctx.shadowBlur = 0;
-    // Octagonal clamp body: dark chassis, brass face, 3 px outline.
-    ctx.shadowColor = PAL.railBrass;
-    ctx.shadowBlur = 6;
+    // Octagonal clamp body: dark chassis,
+    SH(ctx, PAL.railBrass, 6);
     ctx.fillStyle = '#8a6d1f';
     outline(ctx, 3);
     ctx.beginPath();
@@ -879,7 +1012,7 @@ export function drawWire(ctx, G) {
     }
     ctx.closePath();
     ctx.fill();
-    // Bolt dots at the four cardinal octagon corners.
+    // Bolt dots at the four cardinal octagon
     ctx.fillStyle = '#3a2c00';
     for (const [bx, by] of [[0, -14], [14, 0], [0, 14], [-14, 0]]) {
       ctx.beginPath();
@@ -889,8 +1022,7 @@ export function drawWire(ctx, G) {
     // Bright vertical energy-coil core.
     const coilCol = wire.locked ? '#4ef2ff' : '#ffb02e';
     ctx.save();
-    ctx.shadowColor = coilCol;
-    ctx.shadowBlur = 6;
+    SH(ctx, coilCol, 6);
     ctx.fillStyle = coilCol;
     ctx.beginPath();
     ctx.roundRect(pin.x - 3, pin.y - 10, 6, 20, 3);
@@ -905,35 +1037,43 @@ export function drawWire(ctx, G) {
   // Shear corridor FX (fades over 0.25 s).
   if (G.shearFx && G.shearFx.t > 0) {
     const a = G.shearFx;
-    // Plasma corridor: alpha holds near full ~0.15 s, then fades.
+    // Plasma corridor: alpha holds near full
     const fade = clamp(a.t / 0.25, 0, 1);
     const alpha = Math.min(1, fade * 1.6);
     ctx.save();
-    // Centered additive floor glow ON the beam line ('lighter', zero offset).
+    // Centered additive floor glow ON the beam
     const dx = a.x2 - a.x1;
     const dy = a.y2 - a.y1;
     const len = Math.hypot(dx, dy) || 1;
     const nx = -dy / len;
     const ny = dx / len;
+    // Rev 17: smooth perpendicular linear gradient quad — true
+    // feathered plasma floor light, zero stepped outer oval rim.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = alpha * 0.16;
-    ctx.strokeStyle = PAL.wire;
-    ctx.lineWidth = 64;
-    ctx.lineCap = 'round';
+    const mx = (a.x1 + a.x2) / 2, my = (a.y1 + a.y2) / 2;
+    const wg = ctx.createLinearGradient(mx - nx * 75, my - ny * 75, mx + nx * 75, my + ny * 75);
+    wg.addColorStop(0, 'rgba(78,242,255,0)');
+    wg.addColorStop(0.5, `rgba(78,242,255,${alpha * 0.24})`);
+    wg.addColorStop(1, 'rgba(78,242,255,0)');
+    ctx.fillStyle = wg;
     ctx.beginPath();
-    ctx.moveTo(a.x1, a.y1);
-    ctx.lineTo(a.x2, a.y2);
-    ctx.stroke();
-    ctx.globalAlpha = alpha * 0.22;
-    ctx.strokeStyle = '#bff6ff';
-    ctx.lineWidth = 34;
-    ctx.beginPath();
-    ctx.moveTo(a.x1, a.y1);
-    ctx.lineTo(a.x2, a.y2);
-    ctx.stroke();
+    ctx.moveTo(a.x1 - nx * 75, a.y1 - ny * 75);
+    ctx.lineTo(a.x2 - nx * 75, a.y2 - ny * 75);
+    ctx.lineTo(a.x2 + nx * 75, a.y2 + ny * 75);
+    ctx.lineTo(a.x1 + nx * 75, a.y1 + ny * 75);
+    ctx.closePath();
+    ctx.fill();
+    for (const p of a.pins) { // soft radial halos at both Anchor Pins, 0 hard edge
+      const hg = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 55);
+      hg.addColorStop(0, `rgba(78,242,255,${alpha * 0.18})`);
+      hg.addColorStop(1, 'rgba(78,242,255,0)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 55, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
-    // Corridor drawn BEFORE enemies: 48 px cyan aura + 10 px white core.
+    // Corridor drawn BEFORE enemies: 48 px
     ctx.globalAlpha = alpha * 0.38;
     ctx.strokeStyle = PAL.wire;
     ctx.lineWidth = 48;
@@ -942,7 +1082,7 @@ export function drawWire(ctx, G) {
     ctx.moveTo(a.x1, a.y1);
     ctx.lineTo(a.x2, a.y2);
     ctx.stroke();
-    // Bright mid corona so the beam pops off the darker deck.
+    // Bright mid corona so the beam pops off
     ctx.globalAlpha = alpha * 0.5;
     ctx.strokeStyle = '#bff6ff';
     ctx.lineWidth = 22;
@@ -957,7 +1097,7 @@ export function drawWire(ctx, G) {
     ctx.moveTo(a.x1, a.y1);
     ctx.lineTo(a.x2, a.y2);
     ctx.stroke();
-    // Jagged lightning forks off the beam (seeded, deterministic, 12-24 px).
+    // Jagged lightning forks off the beam
     ctx.globalAlpha = alpha * 0.9;
     for (let f = 0; f < 3; f++) {
       const frng = mulberry32(((a.x1 * 31 + a.y1 * 17 + a.x2 * 13 + a.y2 * 7 + f * 101) >>> 0));
@@ -970,7 +1110,7 @@ export function drawWire(ctx, G) {
     }
     // Jagged hot bolt down the beam core.
     drawLightningBolt(ctx, a.x1, a.y1, a.x2, a.y2, mulberry32(424242), '#4ef2ff', 3, 6);
-    // 16 tapered teardrop spark streaks + ember dots off each bisected enemy.
+    // 16 tapered teardrop spark streaks +
     for (const e of G.enemies) {
       if (!e.dying) continue;
       const srng = mulberry32(((e.x * 47 + e.y * 29) >>> 0));
@@ -1027,8 +1167,7 @@ export function drawWire(ctx, G) {
       sg.addColorStop(0, 'rgba(255,255,255,0.95)');
       sg.addColorStop(0.35, 'rgba(255,243,176,0.95)');
       sg.addColorStop(1, 'rgba(255,90,31,0.9)');
-      // One solid tapered ribbon (Rev 11): heel-thick, sharp tip, tall
-      // enough to bridge the 32 px split gap and overlap the beam core.
+      // One solid tapered ribbon (Rev 11):
       ctx.globalAlpha = alpha * 0.95;
       ctx.fillStyle = sg;
       ctx.beginPath();
@@ -1041,11 +1180,11 @@ export function drawWire(ctx, G) {
     }
     ctx.restore();
   }
-  // Detonation pins at BOTH shear endpoints, drawn after the corridor.
+  // Detonation pins at BOTH shear endpoints,
   if (G.shearFx && G.shearFx.t > 0 && G.shearFx.pins) {
     for (const pin of G.shearFx.pins) drawPinFlash(ctx, G, pin);
   }
-  // Backfeed warning: lunging cutter biting the live wire (Pin #1 only).
+  // Backfeed warning: lunging cutter biting
   const cutter = G.enemies.find((e) => e.type === 'cutter' && e.lunging && !e.dead);
   if (cutter && wire.pins.length === 1) {
     const dx = p.x - cutter.x;
@@ -1055,11 +1194,9 @@ export function drawWire(ctx, G) {
     const uy = dy / len;
     const pulse = G.backfeedPeak ? 0.95 : 0.55 + 0.4 * Math.sin(G.t * 8);
     ctx.save();
-    // Bright crimson Backfeed surge pulse ON the wire, from the cutter's
-    // bite to the rig.
+    // Crimson Backfeed surge pulse ON the
     ctx.globalAlpha = pulse;
-    ctx.shadowColor = '#ff2020';
-    ctx.shadowBlur = 12;
+    SH(ctx, '#ff2020', 12);
     ctx.strokeStyle = '#ff2020';
     ctx.lineWidth = 7;
     ctx.beginPath();
@@ -1073,10 +1210,9 @@ export function drawWire(ctx, G) {
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
     ctx.shadowBlur = 0;
-    // Warning node at the cutter's mandible tip.
+    // Warning node at the cutter's mandible
     ctx.globalAlpha = pulse;
-    ctx.shadowColor = '#ff2020';
-    ctx.shadowBlur = 14;
+    SH(ctx, '#ff2020', 14);
     ctx.fillStyle = '#ff2020';
     ctx.beginPath();
     ctx.arc(cutter.x + ux * 22, cutter.y + uy * 22, 6, 0, Math.PI * 2);
@@ -1086,7 +1222,7 @@ export function drawWire(ctx, G) {
     ctx.arc(cutter.x + ux * 22, cutter.y + uy * 22, 2.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
-    // Three crisp chevrons racing down the wire toward LATCH-01.
+    // Three crisp chevrons racing down the
     const la = Math.atan2(dy, dx);
     for (const t of [0.25, 0.45, 0.62]) {
       const cx = cutter.x + dx * t;
@@ -1115,12 +1251,11 @@ export function drawWire(ctx, G) {
       ctx.fill();
       ctx.restore();
     }
-    // White-cored crimson orb at the surge's leading edge (Rev 10: t=0.67).
+    // White-cored crimson orb at the surge's
     const ox = cutter.x + dx * 0.67;
     const oy = cutter.y + dy * 0.67;
     ctx.globalAlpha = pulse;
-    ctx.shadowColor = '#ff1e42';
-    ctx.shadowBlur = 16;
+    SH(ctx, '#ff1e42', 16);
     ctx.fillStyle = '#ff1e42';
     ctx.beginPath();
     ctx.arc(ox, oy, 9, 0, Math.PI * 2);
@@ -1130,7 +1265,7 @@ export function drawWire(ctx, G) {
     ctx.beginPath();
     ctx.arc(ox, oy, 3.5, 0, Math.PI * 2);
     ctx.fill();
-    // 8 crackling bite sparks sprayed outward, perpendicular to the wire.
+    // 8 crackling bite sparks sprayed outward,
     const brng = mulberry32(((cutter.x * 19 + cutter.y * 23) >>> 0));
     const perp = Math.atan2(uy, ux) + Math.PI / 2;
     for (let k = 0; k < 8; k++) {
@@ -1140,7 +1275,7 @@ export function drawWire(ctx, G) {
         cutter.x + ux * 10 + Math.cos(ba) * bl, cutter.y + uy * 10 + Math.sin(ba) * bl,
         brng, k % 2 ? '#ff5a1f' : '#ffd166', 1.5, 3);
     }
-    // Bright cyan outer lock ring on the targeted right Conduit pad.
+    // Bright cyan outer lock ring on the
     const cd = CONDUITS[1];
     ctx.globalAlpha = G.backfeedPeak ? 0.9 : 0.35 + 0.25 * Math.sin(G.t * 8);
     ctx.strokeStyle = '#4ef2ff';
@@ -1155,7 +1290,7 @@ export function drawWire(ctx, G) {
     ctx.stroke();
     ctx.restore();
   }
-  // Overcharge Conduit arcs: sparks arc off a crossed pad toward the wire.
+  // Overcharge Conduit arcs: sparks arc off a
   const conduitSeg = wire.locked && wire.pins.length === 2
     ? wire.pins
     : (G.shearFx && G.shearFx.t > 0
@@ -1185,7 +1320,7 @@ export function drawWire(ctx, G) {
       ctx.restore();
     }
   }
-  // Broken snapping tether wire (game over): dashed amber stub + frayed tip.
+  // Broken snapping tether wire (game over):
   if (G.state === 'gameover' && G.brokenWire) {
     const bw = G.brokenWire;
     ctx.save();
@@ -1197,8 +1332,7 @@ export function drawWire(ctx, G) {
     ctx.lineTo(bw.x2, bw.y2);
     ctx.stroke();
     ctx.setLineDash([]);
-    // Short-circuit sparks at the snapped tip (Rev 8 — the stiff < glyph
-    // read as a static icon, not live damage).
+    // Short-circuit sparks at the snapped tip
     const wrng = mulberry32(((bw.x2 * 13 + bw.y2 * 7) >>> 0));
     for (let k = 0; k < 4; k++) {
       const wa = Math.PI * 0.75 + (wrng() - 0.5) * 1.6;
@@ -1211,106 +1345,103 @@ export function drawWire(ctx, G) {
 }
 
 function drawBeetle(ctx, e) {
-  // SLAG-BEETLE: segmented dark-iron armor, pincers, molten-orange dorsal seam.
-  drawShadow(ctx, e.x, e.y, 23, 8);
+  // Rev 14: angular armored scarab — gunmetal
+  drawShadow(ctx, e.x, e.y, 21, 8);
   ctx.save();
   ctx.translate(e.x, e.y);
   ctx.rotate(e.angle);
   ctx.scale(1.3, 1.3);
-  ctx.fillStyle = '#3a1218';
-  for (let i = 0; i < 3; i++) {
-    const ly = -12 + i * 12;
-    ctx.fillRect(-4, ly - 2, 20, 4);
-  }
-  const grad = ctx.createLinearGradient(0, -13, 0, 13);
-  grad.addColorStop(0, '#ff6a76');
-  grad.addColorStop(0.5, ENEMIES.beetle.color);
-  grad.addColorStop(1, '#a3131f');
+  // Angular scarab hull: flat gunmetal plates,
+  const grad = ctx.createLinearGradient(0, -15, 0, 15);
+  grad.addColorStop(0, '#4a5468');
+  grad.addColorStop(0.5, '#232a38');
+  grad.addColorStop(1, '#12151d');
   outline(ctx, 3);
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.ellipse(0, 0, 18, 13, 0, 0, Math.PI * 2);
+  ctx.moveTo(24, 0);
+  ctx.lineTo(14, -13);
+  ctx.lineTo(-6, -15);
+  ctx.lineTo(-19, -9);
+  ctx.lineTo(-19, 9);
+  ctx.lineTo(-6, 15);
+  ctx.lineTo(14, 13);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  // Segmented armor plates: dark plate seams across the carapace.
-  ctx.strokeStyle = '#14171c';
-  ctx.lineWidth = 2;
-  for (const sx of [-6, 4]) {
-    ctx.beginPath();
-    ctx.moveTo(sx, -10);
-    ctx.lineTo(sx, 10);
-    ctx.stroke();
+  // Crimson rim trim along the hull edges.
+  ctx.strokeStyle = 'rgba(255,80,50,0.75)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(14, -13); ctx.lineTo(-6, -15); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(14, 13); ctx.lineTo(-6, 15); ctx.stroke();
+  // Riveted dorsal plates: two dark angular
+  ctx.fillStyle = '#1a2029';
+  ctx.beginPath();
+  ctx.moveTo(10, -11); ctx.lineTo(-4, -12); ctx.lineTo(-14, -6); ctx.lineTo(-2, -2); ctx.lineTo(10, -4);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(10, 11); ctx.lineTo(-4, 12); ctx.lineTo(-14, 6); ctx.lineTo(-2, 2); ctx.lineTo(10, 4);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#5a6678';
+  for (const [rx, ry] of [[-10, -8], [6, -9], [-10, 8], [6, 9], [-16, -4], [-16, 4]]) {
+    ctx.beginPath(); ctx.arc(rx, ry, 1.2, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-  ctx.lineWidth = 1;
-  for (const sx of [-6, 4]) {
-    ctx.beginPath();
-    ctx.moveTo(sx + 1, -10);
-    ctx.lineTo(sx + 1, 10);
-    ctx.stroke();
-  }
-  // Mechanical pincers/mandibles at the front.
+  // Sharp metallic front pincers.
   ctx.fillStyle = '#3a3f4a';
   for (const s of [-1, 1]) {
     ctx.beginPath();
     ctx.moveTo(14, s * 4);
-    ctx.lineTo(25, s * 9);
-    ctx.lineTo(20, s * 2);
+    ctx.lineTo(26, s * 10);
+    ctx.lineTo(21, s * 2);
     ctx.closePath();
     ctx.fill();
   }
   ctx.save();
-  ctx.shadowColor = '#ff7a1a';
-  ctx.shadowBlur = 6;
+  SH(ctx, '#ff7a1a', 6);
   ctx.fillStyle = '#ff7a1a';
   ctx.beginPath();
-  ctx.arc(25, -9, 2, 0, Math.PI * 2);
-  ctx.arc(25, 9, 2, 0, Math.PI * 2);
+  ctx.arc(26, -10, 2, 0, Math.PI * 2);
+  ctx.arc(26, 10, 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  // Glowing molten-orange dorsal reactor seam along the spine.
+  // Glowing incandescent furnace core slit
   ctx.save();
-  ctx.shadowColor = '#ff7a1a';
-  ctx.shadowBlur = 6;
-  ctx.strokeStyle = '#ff7a1a';
-  ctx.lineWidth = 3;
+  SH(ctx, '#ff7a1a', 8);
+  ctx.fillStyle = '#ff7a1a';
   ctx.beginPath();
-  ctx.moveTo(-14, 0);
-  ctx.lineTo(14, 0);
-  ctx.stroke();
+  ctx.roundRect(-8, -2.5, 20, 5, 2.5);
+  ctx.fill();
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = '#ffb02e';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(-14, 0);
-  ctx.lineTo(14, 0);
-  ctx.stroke();
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(-6, -1, 16, 2);
   ctx.restore();
-  // Specular top arc.
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  // Twin glowing amber-white optical slits
+  ctx.save();
+  SH(ctx, '#ffb02e', 6);
+  ctx.fillStyle = '#ffe9b0';
+  ctx.beginPath(); ctx.roundRect(12, -8, 7, 2.5, 1.2); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(12, 5.5, 7, 2.5, 1.2); ctx.fill();
+  ctx.restore();
+  // Specular top edge.
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.ellipse(0, -1, 13, 8, 0, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.moveTo(16, -8);
+  ctx.lineTo(-2, -13);
   ctx.stroke();
-  // Glowing orange vent.
-  ctx.save();
-  ctx.shadowColor = '#ff8a3d';
-  ctx.shadowBlur = 8;
-  ctx.fillStyle = ENEMIES.beetle.vent;
+  // Rev 15: steel-silver rim pop — 1.5 px edge
+  ctx.strokeStyle = '#8da2bf';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.ellipse(4, 0, 7, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(10, -4, 2.5, 0, Math.PI * 2);
-  ctx.arc(10, 4, 2.5, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(22, -1); ctx.lineTo(13, -13); ctx.lineTo(-6, -15);
+  ctx.moveTo(22, 1); ctx.lineTo(13, 13); ctx.lineTo(-6, 15);
+  ctx.moveTo(14, -4); ctx.lineTo(26, -10); ctx.moveTo(14, 4); ctx.lineTo(26, 10);
+  ctx.stroke();
   ctx.restore();
 }
 
 function drawCutter(ctx, e) {
-  // VOLT-CUTTER: acid-yellow twin serrated saw-jaws, arcing teeth, dark spine.
+  // VOLT-CUTTER: acid-yellow twin serrated
   drawShadow(ctx, e.x, e.y, 21, 7);
   ctx.save();
   ctx.translate(e.x, e.y);
@@ -1350,8 +1481,7 @@ function drawCutter(ctx, e) {
   ctx.moveTo(12, -4);
   ctx.lineTo(-8, -10);
   ctx.stroke();
-  // Wide twin serrated saw-jaws: electric-yellow jaw plates with bright
-  // arcing teeth along both outer edges.
+  // Twin serrated saw-jaws: electric-yellow
   ctx.fillStyle = '#ffe95a';
   for (const s of [-1, 1]) {
     ctx.beginPath();
@@ -1371,7 +1501,7 @@ function drawCutter(ctx, e) {
     ctx.closePath();
     ctx.fill();
   }
-  // Bright arcing teeth: white-cyan zigzag sparks at the jaw tips.
+  // Bright arcing teeth: white-cyan zigzag
   ctx.strokeStyle = '#eafcff';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -1387,11 +1517,10 @@ function drawCutter(ctx, e) {
   ctx.arc(2, -4, 2.5, 0, Math.PI * 2);
   ctx.arc(2, 4, 2.5, 0, Math.PI * 2);
   ctx.fill();
-  // Crackling yellow-red mandible surge while lunging: zigzag sparks + glow.
+  // Crackling yellow-red mandible surge while
   if (e.lunging) {
     ctx.save();
-    ctx.shadowColor = '#ff3b1e';
-    ctx.shadowBlur = 10;
+    SH(ctx, '#ff3b1e', 10);
     ctx.fillStyle = '#ffb02e';
     ctx.beginPath();
     ctx.arc(20, 0, 4 + Math.sin(e.t * 20) * 1.5, 0, Math.PI * 2);
@@ -1416,7 +1545,7 @@ function drawCutter(ctx, e) {
 }
 
 function drawRam(ctx, e) {
-  // ANVIL-RAM: gunmetal flank armor, twin glowing exhaust stacks, serrated plow.
+  // ANVIL-RAM: gunmetal flank armor, twin
   drawShadow(ctx, e.x, e.y, 26, 8);
   ctx.save();
   ctx.translate(e.x, e.y);
@@ -1438,7 +1567,7 @@ function drawRam(ctx, e) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  // Dark gunmetal-steel beveled flank armor plates break up the orange mass.
+  // Dark gunmetal-steel beveled flank armor
   ctx.fillStyle = '#2a3342';
   ctx.strokeStyle = '#4a566b';
   ctx.lineWidth = 1.5;
@@ -1452,21 +1581,19 @@ function drawRam(ctx, e) {
     ctx.fill();
     ctx.stroke();
   }
-  // Twin glowing furnace exhaust stacks at the rear, enlarged.
+  // Twin glowing furnace exhaust stacks at the
   for (const sy of [-14, 6]) {
     ctx.fillStyle = '#3a3f4a';
     ctx.fillRect(-16, sy, 7, 10);
     ctx.save();
-    ctx.shadowColor = '#ff7a1a';
-    ctx.shadowBlur = 10;
+    SH(ctx, '#ff7a1a', 10);
     ctx.fillStyle = '#ff7a1a';
     ctx.fillRect(-16, sy, 7, 4);
     ctx.restore();
     ctx.fillStyle = '#fff3c4';
     ctx.fillRect(-16, sy, 7, 1.5);
   }
-  // Afterburner jet plumes blasting backward while aiming/charging
-  // (Rev 10 — the ram read as parked on its lane without ignition).
+  // Afterburner jet plumes while
   if (e.state === 'aim' || e.state === 'charge') {
     ctx.save();
     ctx.globalAlpha = 0.85;
@@ -1491,7 +1618,7 @@ function drawRam(ctx, e) {
   ctx.lineTo(10, 7);
   ctx.closePath();
   ctx.fill();
-  // Chunky serrated tungsten battering plow across the nose.
+  // Chunky serrated tungsten battering plow
   ctx.fillStyle = '#c8ccd4';
   ctx.strokeStyle = '#2a3342';
   ctx.lineWidth = 1.5;
@@ -1503,7 +1630,7 @@ function drawRam(ctx, e) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  // Dark rivets down the spine (Rev 9 — the two white dots read as eyes).
+  // Dark rivets down the spine (Rev 9 — the
   ctx.fillStyle = '#3a1c05';
   for (const rx of [-6, 0, 6]) {
     ctx.beginPath();
@@ -1514,7 +1641,7 @@ function drawRam(ctx, e) {
 }
 
 function drawMortar(ctx, e) {
-  // KILN-MORTAR: dark-iron octagonal artillery crab, molten mortar bore.
+  // KILN-MORTAR: dark-iron octagonal artillery
   drawShadow(ctx, e.x, e.y, 25, 8);
   ctx.save();
   ctx.translate(e.x, e.y);
@@ -1563,15 +1690,13 @@ function drawMortar(ctx, e) {
   ctx.stroke();
   ctx.fillStyle = '#6d4c26';
   ctx.fillRect(6, -5, 16, 10);
-  // Recessed glowing molten mortar bore: dark recess + molten core +
-  // muzzle flash ring + 2 smoke puffs.
+  // Recessed molten mortar bore: dark recess +
   ctx.fillStyle = '#1a0d05';
   ctx.beginPath();
   ctx.arc(22, 0, 5.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
-  ctx.shadowColor = '#ff7a1a';
-  ctx.shadowBlur = 8;
+  SH(ctx, '#ff7a1a', 8);
   ctx.fillStyle = '#ff7a1a';
   ctx.beginPath();
   ctx.arc(22, 0, 3, 0, Math.PI * 2);
@@ -1589,7 +1714,7 @@ function drawMortar(ctx, e) {
   ctx.arc(31, -11, 2.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
-  // Chunky armored stabilizer legs with yellow hazard knee-caps.
+  // Chunky armored stabilizer legs with yellow
   ctx.strokeStyle = '#4a3a28';
   ctx.lineWidth = 5;
   for (const [x1, y1, x2, y2] of [[-6, -12, -20, -20], [-6, 12, -20, 20], [2, -12, 12, -20], [2, 12, 12, 20]]) {
@@ -1609,19 +1734,19 @@ function drawMortar(ctx, e) {
 }
 
 function drawWarden(ctx, e) {
-  // FURNACE WARDEN: 85 px octagonal juggernaut, shield plates, rear core.
-  drawShadow(ctx, e.x, e.y, 45, 14);
+  // Rev 14: WARDEN x1.45 — 122 px dreadnought,
+  drawShadow(ctx, e.x, e.y, 66, 18);
   ctx.save();
   ctx.translate(e.x, e.y);
-  // Faint white under-shadow so the dark hull reads against the deck.
+  // Faint white under-shadow so the dark hull
   ctx.globalAlpha = 0.2;
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.ellipse(0, 0, 58, 38, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 84, 50, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
-  ctx.scale(1.25, 1.25);
-  // Shield arcs (world angles, before rotate): beveled plates, 0.7π span.
+  ctx.scale(1.8, 1.8);
+  // Shield arcs (world angles, before rotate):
   for (let i = 0; i < 2; i++) {
     const a0 = e.shieldA + i * Math.PI;
     ctx.strokeStyle = '#3a4358';
@@ -1642,6 +1767,13 @@ function drawWarden(ctx, e) {
     ctx.arc(0, 0, 45, a0, a0 + Math.PI * 0.7);
     ctx.stroke();
     ctx.globalAlpha = 1;
+  }
+  // Crackling plasma arcs spanning the two
+  for (let i = 0; i < 2; i++) {
+    const g0 = e.shieldA + i * Math.PI + Math.PI * 0.7;
+    const g1 = e.shieldA + (i + 1) * Math.PI;
+    drawLightningBolt(ctx, Math.cos(g0) * 42, Math.sin(g0) * 42,
+      Math.cos(g1) * 42, Math.sin(g1) * 42, mulberry32(0xb055 + i), '#ff8a3d', 2, 6);
   }
   ctx.rotate(e.angle);
   const grad = ctx.createLinearGradient(0, -34, 0, 34);
@@ -1668,7 +1800,7 @@ function drawWarden(ctx, e) {
   ctx.moveTo(-17, -29);
   ctx.lineTo(17, -29);
   ctx.stroke();
-  // 6 bolted shoulder ribs with brass trim dots.
+  // 6 bolted shoulder ribs with brass trim
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
     ctx.strokeStyle = 'rgba(0,0,0,0.4)';
@@ -1682,10 +1814,22 @@ function drawWarden(ctx, e) {
     ctx.arc(Math.cos(a) * 28, Math.sin(a) * 28, 2.5, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Twin glowing furnace exhaust vents on the rear flanks.
+  // Rev 14: glowing furnace radiator ribs —
   ctx.save();
-  ctx.shadowColor = '#ff7a1a';
-  ctx.shadowBlur = 8;
+  SH(ctx, '#ff7a1a', 8);
+  ctx.strokeStyle = '#ff7a1a';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 30, Math.sin(a) * 30);
+    ctx.lineTo(Math.cos(a) * 33, Math.sin(a) * 33);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // Twin glowing furnace exhaust vents on the
+  ctx.save();
+  SH(ctx, '#ff7a1a', 8);
   ctx.fillStyle = '#ff7a1a';
   for (const vy of [-13, 11]) {
     for (const dy of [-4, 0, 4]) {
@@ -1693,7 +1837,7 @@ function drawWarden(ctx, e) {
     }
   }
   ctx.restore();
-  // Exposed amber rear core (angle PI, the back) — the weak point.
+  // Exposed amber rear core (angle PI, the
   ctx.save();
   ctx.strokeStyle = '#ff7a1a';
   ctx.lineWidth = 3;
@@ -1726,8 +1870,7 @@ function drawWarden(ctx, e) {
   ctx.stroke();
   ctx.restore();
   ctx.save();
-  ctx.shadowColor = '#ff7a1a';
-  ctx.shadowBlur = 18 + Math.sin(e.t * 6) * 6;
+  SH(ctx, '#ff7a1a', 18 + Math.sin(e.t * 6) * 6);
   ctx.fillStyle = '#ffb02e';
   ctx.beginPath();
   ctx.arc(-20.8, 0, 10.8, 0, Math.PI * 2);
@@ -1741,8 +1884,7 @@ function drawWarden(ctx, e) {
   ctx.beginPath();
   ctx.arc(-20.8, 0, 3.6, 0, Math.PI * 2);
   ctx.fill();
-  // White-gold overload contact corona on the rear core (Rev 10): the
-  // x10 OVERLOAD wire threads this weak point, so the lock reads at 256x160.
+  // White-gold overload corona on the rear
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const cg = ctx.createRadialGradient(-20.8, 0, 2, -20.8, 0, 26);
@@ -1758,9 +1900,27 @@ function drawWarden(ctx, e) {
     ctx.fillRect(-12 + i * 5, -22, 3, 5);
   }
   ctx.restore();
-  // Boss HP bar: bold 148x22 beveled armor plate + 6 chunky segments.
+  // Rev 16: 2 thick plasma projectiles + muzzle flares.
+  for (const s of [-1, 1]) {
+    const a = e.angle + s * 0.785, ca = Math.cos(a), sa = Math.sin(a);
+    const mx = e.x + ca * 88, my = e.y + sa * 88; // muzzle at the shield flank
+    ctx.save();
+    const mg = ctx.createRadialGradient(mx, my, 1, mx, my, 16);
+    mg.addColorStop(0, 'rgba(255,243,196,0.9)');
+    mg.addColorStop(0.45, 'rgba(255,138,61,0.45)');
+    mg.addColorStop(1, 'rgba(255,138,61,0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath(); ctx.arc(mx, my, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    drawLightningBolt(ctx, e.x + ca * 95, e.y + sa * 95, e.x + ca * 135, e.y + sa * 135, mulberry32(0xb019 + s), '#ff5a2a', 5, 5);
+    ctx.save(); SH(ctx, '#ff8a3d', 18);
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(e.x + ca * 135, e.y + sa * 135, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(e.x + ca * 135, e.y + sa * 135, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  // Boss HP bar: Rev 14 commanding 210x26
   ctx.save();
-  const bw = 148, bh = 22, bx = e.x - bw / 2, by = e.y - 92;
+  const bw = 210, bh = 26, bx = e.x - bw / 2, by = e.y - 132;
   ctx.fillStyle = '#0a0e17';
   ctx.beginPath();
   ctx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, 3);
@@ -1774,9 +1934,9 @@ function drawWarden(ctx, e) {
     ctx.fillRect(sx, by + 2, (bw - 6) / 6 - 2, bh - 4);
   }
   ctx.fillStyle = '#ffd166';
-  ctx.font = '700 13px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(800, 13);
   ctx.textAlign = 'center';
-  ctx.fillText('WARDEN', e.x, by - 6);
+  ctx.fillText('FURNACE WARDEN', e.x, by - 6);
   ctx.restore();
 }
 
@@ -1788,12 +1948,11 @@ function drawEnemyByType(ctx, e) {
   else if (e.type === 'warden') drawWarden(ctx, e);
 }
 
-// Sliced enemy: two bisected halves splitting ±16 px off the wire axis.
+// Sliced enemy: two bisected halves splitting
 function drawBisected(ctx, G, e) {
   const fx = G.shearFx;
   if (!fx) {
-    // No shear context (dying only comes from a shear, so this should not
-    // happen): fall back to the normal sprite with a white flash.
+    // No shear context: fall back to the
     ctx.save();
     ctx.globalAlpha = 0.85;
     ctx.fillStyle = '#ffffff';
@@ -1817,7 +1976,7 @@ function drawBisected(ctx, G, e) {
     const hx = e.x + nx * s * SPLIT;
     const hy = e.y + ny * s * SPLIT;
     ctx.save();
-    // True bisection: clip about the SHIFTED half-centre.
+    // True bisection: clip about the SHIFTED
     ctx.translate(hx, hy);
     ctx.rotate(theta + (s === 1 ? 0 : Math.PI));
     ctx.beginPath();
@@ -1828,11 +1987,9 @@ function drawBisected(ctx, G, e) {
     drawEnemyByType(ctx, { ...e, x: hx, y: hy });
     ctx.restore();
   }
-  // White-hot molten slash along the cut axis; per-enemy length jitter
-  // (Rev 12: 0.82x / 1.15x / 0.95x) so the 3 bisections never match.
+  // White-hot molten slash along the cut axis
   ctx.save();
-  ctx.shadowColor = '#ff7a1a';
-  ctx.shadowBlur = 10;
+  SH(ctx, '#ff7a1a', 10);
   const seed = ((e.x * 31 + e.y * 17) >>> 0);
   const gf = [0.82, 1.15, 0.95][seed % 3];
   drawLightningBolt(ctx, e.x - ax * (e.r + 6) * gf, e.y - ay * (e.r + 6) * gf,
@@ -1840,14 +1997,14 @@ function drawBisected(ctx, G, e) {
   drawLightningBolt(ctx, e.x - ax * (e.r + 6) * gf, e.y - ay * (e.r + 6) * gf,
     e.x + ax * (e.r + 30) * gf, e.y + ay * (e.r + 30) * gf, mulberry32(seed), '#ffffff', 1.5, 3);
   ctx.restore();
-  // Beam-aligned elliptical white-hot core (Rev 12): washes out dark seam
-  // fragments and the gold center-V fleck; plateau alpha keeps the wash
-  // strong across the bolt halo.
+  // Beam-aligned white-hot core (Rev 12):
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.translate(e.x, e.y);
   ctx.rotate(Math.atan2(ay, ax));
-  ctx.scale(1.6 * gf, 0.85);
+  // Cutter cores 15% tighter (Rev 13): right
+  const tight = e.type === 'cutter' ? 0.85 : 1;
+  ctx.scale(1.6 * gf * tight, 0.85 * tight);
   const cg = ctx.createRadialGradient(0, 0, 1, 0, 0, 14);
   cg.addColorStop(0, 'rgba(255,243,196,0.9)');
   cg.addColorStop(0.5, 'rgba(255,243,196,0.8)');
@@ -1900,7 +2057,7 @@ export function drawEnemies(ctx, G) {
       drawBisected(ctx, G, e);
       continue;
     }
-    // Hatch telegraph: amber pulsing outline while entering.
+    // Hatch telegraph: amber pulsing outline
     if (e.state === 'enter') {
       const pulse = 0.5 + 0.5 * Math.sin(e.t * 12);
       ctx.save();
@@ -1923,8 +2080,7 @@ export function drawEnemies(ctx, G) {
       ctx.fill();
       ctx.restore();
     }
-    // Thrust wake behind live beetles/cutters in play (not the frozen
-    // game-over frame, where the dim layer would swallow it).
+    // Thrust wake behind live beetles/cutters
     if (G.state === 'play' && (e.type === 'beetle' || e.type === 'cutter')) drawWake(ctx, e);
     drawEnemyByType(ctx, e);
   }
@@ -1935,8 +2091,7 @@ export function drawCores(ctx, G) {
     const pulse = 0.7 + 0.3 * Math.sin(c.t * 8);
     ctx.save();
     ctx.globalAlpha = pulse;
-    ctx.shadowColor = PAL.gold;
-    ctx.shadowBlur = 10;
+    SH(ctx, PAL.gold, 10);
     ctx.fillStyle = PAL.gold;
     outline(ctx, 2);
     ctx.beginPath();
@@ -1976,7 +2131,7 @@ export function drawPlayer(ctx, G) {
     ctx.stroke();
     ctx.restore();
   }
-  // Fuse-dash arc-charge ring while cooling down.
+  // Fuse-dash arc-charge ring while cooling
   if (p.dashCd > 0) {
     const frac = 1 - p.dashCd / 1.4;
     ctx.save();
@@ -1987,7 +2142,7 @@ export function drawPlayer(ctx, G) {
     ctx.stroke();
     ctx.restore();
   }
-  // Fuse-Dash afterimage ribbon: glowing cyan-cobalt ghosts of the rig.
+  // Fuse-Dash afterimage ribbon: glowing
   if (p.trail && p.trail.length > 0) {
     for (let i = p.trail.length - 1; i >= 0; i--) {
       const tr = p.trail[i];
@@ -2009,13 +2164,12 @@ export function drawPlayer(ctx, G) {
       ctx.globalAlpha = Math.max(0.2, a);
       ctx.strokeStyle = '#38d9ff';
       ctx.lineWidth = 2;
-      ctx.shadowColor = '#38d9ff';
-      ctx.shadowBlur = 8;
+      SH(ctx, '#38d9ff', 8);
       ctx.stroke();
       ctx.restore();
     }
   }
-  // Cast ground shadow under the rig (world space, before the hull transform).
+  // Cast ground shadow under the rig (world
   drawShadow(ctx, p.x, p.y, 23, 8);
   ctx.save();
   ctx.translate(p.x, p.y);
@@ -2023,8 +2177,7 @@ export function drawPlayer(ctx, G) {
   ctx.scale(1.3, 1.3);
   // Blink while invulnerable (recovery).
   if (p.invulnT > 0 && Math.floor(G.t * 14) % 2 === 0) ctx.globalAlpha = 0.45;
-  // Hover-clamp rig: ivory hull, cobalt spine, brass clamp jaws.
-  // Scaled 1.3x (Rev 5) so the silhouette survives 256x160 downscaling.
+  // Hover-clamp rig: ivory hull, cobalt spine,
   outline(ctx, 3);
   const grad = ctx.createLinearGradient(0, -13, 0, 13);
   grad.addColorStop(0, '#ffffff');
@@ -2047,6 +2200,17 @@ export function drawPlayer(ctx, G) {
   ctx.moveTo(16, -4);
   ctx.lineTo(-10, -11);
   ctx.stroke();
+  // Rev 17: bright electric-cyan metallic edge highlight so the rig pops
+  // at 256x160 against the busy beams and the massive 1.8x Warden.
+  ctx.save();
+  SH(ctx, '#4ef2ff', 4);
+  ctx.strokeStyle = '#4ef2ff';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(16, -4);
+  ctx.lineTo(-10, -11);
+  ctx.stroke();
+  ctx.restore();
   ctx.fillStyle = PAL.playerCobalt;
   ctx.fillRect(-8, -4, 18, 8);
   ctx.fillStyle = '#7db4ff';
@@ -2054,18 +2218,17 @@ export function drawPlayer(ctx, G) {
   ctx.fillStyle = PAL.railBrass;
   ctx.fillRect(12, -8, 6, 5);
   ctx.fillRect(12, 3, 6, 5);
-  // Twin side clamp-prongs at the nose with glowing cyan arc tips.
+  // Twin side clamp-prongs at the nose with
   ctx.fillStyle = '#d8a24a';
   ctx.fillRect(13, -11, 7, 3);
   ctx.fillRect(13, 8, 7, 3);
   ctx.save();
-  ctx.shadowColor = '#4ef2ff';
-  ctx.shadowBlur = 6;
+  SH(ctx, '#4ef2ff', 6);
   ctx.fillStyle = '#4ef2ff';
   ctx.fillRect(19, -11, 2, 3);
   ctx.fillRect(19, 8, 2, 3);
   ctx.restore();
-  // Machined cockpit visor over the spine's front.
+  // Machined cockpit visor over the spine's
   ctx.fillStyle = '#9fd8ff';
   ctx.beginPath();
   ctx.ellipse(8, 0, 5, 3.5, 0, 0, Math.PI * 2);
@@ -2073,23 +2236,25 @@ export function drawPlayer(ctx, G) {
   ctx.strokeStyle = '#0b0e14';
   ctx.lineWidth = 1.5;
   ctx.stroke();
-  // Twin rear thruster nozzles with blue ion flames.
+  // Twin rear thruster nozzles with blue ion
   for (const s of [-1, 1]) {
     ctx.fillStyle = '#3a4556';
     ctx.fillRect(-20, s * 6 - 2, 4, 4);
     ctx.save();
-    ctx.globalAlpha = 0.8;
+    ctx.globalAlpha = 0.95; // Rev 17: brighter twin cobalt-white flares
+    SH(ctx, '#4ef2ff', 6);
     ctx.fillStyle = '#4ef2ff';
     ctx.beginPath();
     ctx.moveTo(-20, s * 6 - 2);
-    ctx.lineTo(-28, s * 6);
+    ctx.lineTo(-33, s * 6);
     ctx.lineTo(-20, s * 6 + 2);
     ctx.closePath();
     ctx.fill();
+    ctx.shadowBlur = 0;
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.moveTo(-20, s * 6 - 1);
-    ctx.lineTo(-25, s * 6);
+    ctx.lineTo(-30, s * 6);
     ctx.lineTo(-20, s * 6 + 1);
     ctx.closePath();
     ctx.fill();
@@ -2101,5 +2266,5 @@ export function drawPlayer(ctx, G) {
   ctx.arc(6, -3, 2.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  // Shattered chassis (game over) is drawn by hud.js over the dimmed frame.
+  // Shattered chassis (game over) is drawn by
 }

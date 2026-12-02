@@ -2,16 +2,24 @@
 export const W = 1280;
 export const H = 800;
 export const HUD_H = 72;
-// Grate x-centers (furnace vents) — shared by textures.js (baked recess)
-// and renderer.js (per-frame wave-colored glow bars).
+// Grate x-centers (furnace vents): baked recess + per-frame glow bars.
 export const GRATE_XS = [150, 370, 590, 810, 1030];
 
 // Playable steel deck inside the 1280x800 viewport (1200x660 usable, rails at the rim).
 export const DECK = { x: 40, y: 92, w: 1200, h: 668 };
 
+// Rev 16: corner trenches inset >=26 px clear of vents; compact floor seal at the middle-bay centre.
+export const SUB_BAYS = [
+  { x: 52, y: 142, w: 176, h: 143 },
+  { x: 1052, y: 142, w: 176, h: 143 },
+  { x: 52, y: 567, w: 176, h: 143 },
+  { x: 1052, y: 567, w: 176, h: 143 },
+  { x: 600, y: 560, w: 80, h: 80, seal: 1 }, // Rev 17: r=40 floor seal, centre (640,600)
+];
+
 export const PAL = {
-  floor: '#0c111b',
-  floorAlt: '#101623',
+  floor: '#070a12', // Rev 17: deepened to protect bgMean <= 31.0 under luminous trenches
+  floorAlt: '#0a0f1a',
   seam: '#232938',
   railBrass: '#d89b2b',
   railDark: '#232938',
@@ -48,9 +56,7 @@ export const SURGE_SPEED = 420;
 export const COMBO_FUSE_MAX = 4.0;
 export const CORE_MAGNET = 120;
 
-// Perimeter Spawn Hatch Doors: recessed double-shutter steel gates built
-// into the hazard rails. 'h' = top/bottom rail (shutters slide left/right),
-// 'v' = left/right rail (shutters slide up/down).
+// Perimeter hatch doors: double-shutter gates in the rails ('h' top/bottom, 'v' sides).
 export const HATCH_GATES = [
   { x: 240, y: 84, o: 'h' }, { x: 640, y: 84, o: 'h' }, { x: 1040, y: 84, o: 'h' },
   { x: 240, y: 768, o: 'h' }, { x: 640, y: 768, o: 'h' }, { x: 1040, y: 768, o: 'h' },
@@ -58,8 +64,7 @@ export const HATCH_GATES = [
   { x: 1248, y: 312, o: 'v' }, { x: 1248, y: 532, o: 'v' },
 ];
 
-// Floor Overcharge Conduits: fixed brass-ringed floor capacitor pads.
-// Stretching an Arc-Wire across a Conduit ring boosts charge rate +35%.
+// Floor conduits: brass capacitor pads; wire across a ring boosts charge +35%.
 export const CONDUITS = [
   { x: 260, y: 426 },
   { x: 1020, y: 426 },
@@ -102,5 +107,5 @@ export function voltageTier(wireLen, chargeT) {
 }
 
 export function multLabel(mult) {
-  return mult >= 10 ? `x${mult} OVERLOAD` : `x${mult} VOLT`;
+  return mult >= 10 ? `×${mult} OVERLOAD` : `×${mult} VOLT`; // Rev 17: × glyph everywhere
 }

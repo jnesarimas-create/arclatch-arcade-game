@@ -71,15 +71,11 @@ export function updatePlayer(G, dt) {
   p.y = clamp(p.y, DECK.y + p.r, DECK.y + DECK.h - p.r);
   // Face the mouse (aim direction) so the rig reads as aiming the pins.
   p.angle = Math.atan2(input.mouseY - p.y, input.mouseX - p.x);
-  // Dash trail fades (staged entries carry ttl 9, so they survive the
-  // capture settle and hold for the screenshot).
+  // Dash trail fades; staged entries (ttl 9) survive the capture settle.
   for (const tr of p.trail) tr.ttl -= dt;
   p.trail = p.trail.filter((tr) => tr.ttl > 0);
 
-  // Graze: passing within the 46 px halo of a live threat without damage.
-  // Charge lanes are telegraphed threats, NOT graze sources: a ram aims its
-  // 900 px lane at the player, so its midpoint sits on the player and would
-  // fire a false graze every time.
+  // Graze: within the 46 px halo of a live threat. Charge lanes are NOT graze sources.
   if (p.invulnT <= 0 && p.grazeCooldown <= 0) {
     let grazed = false;
     for (const e of G.enemies) {
@@ -99,15 +95,13 @@ export function updatePlayer(G, dt) {
   }
 }
 
-// Lose a life: 1.2 s recovery invulnerability, 140 px shockwave clears threats,
-// Voltage Multiplier drops to x1. Returns true when the run ends.
+// Lose a life: 1.2 s invulnerability, 140 px shockwave, mult drops to x1.
 export function damagePlayer(G, reason) {
   const p = G.player;
   if (p.invulnT > 0 || p.dead) return false;
   p.lives -= 1;
   p.invulnT = 1.2;
-  // Losing a life drops the multiplier to x1 and clears the wire, so the
-  // tier floor does not bounce it straight back up on the next frame.
+  // Losing a life clears the wire so the tier floor can't bounce mult back up.
   G.scoring.mult = 1;
   G.scoring.wireTier = 1;
   G.scoring.fuseT = 0;

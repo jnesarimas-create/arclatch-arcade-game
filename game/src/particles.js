@@ -1,4 +1,4 @@
-// particles.js — hitstop, micro-shake, sparks, shear ribbons, lane-stacked popups.
+// particles.js — shake, sparks, ribbons, lane-stacked popups.
 import { PAL } from './constants.js';
 import { range } from './rng.js';
 
@@ -109,24 +109,53 @@ export function createParticles(rng) {
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      // Popups: bold text with a dark outline so they read at thumbnail size.
+      // Rev 14: arcade display popups — bold italic gradient + slash flash on SHEAR.
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (const p of this.popups) {
-        ctx.globalAlpha = Math.min(1, p.life * 1.4);
-        ctx.font = '700 20px Trebuchet MS, Verdana, sans-serif';
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = PAL.outline;
+        const a = Math.min(1, p.life * 1.4);
+        ctx.globalAlpha = a;
+        ctx.font = 'italic 800 22px "Trebuchet MS", Verdana, sans-serif';
+        const w = ctx.measureText(p.text).width;
+        if (p.text.includes('SHEAR')) {
+          // Rev 16: tightened centred high-contrast slash streak (dark halo + gold flare).
+          ctx.save();
+          ctx.globalAlpha = a * 0.85;
+          ctx.fillStyle = '#090d16';
+          ctx.beginPath();
+          ctx.moveTo(p.x - w / 2 - 20, p.y + 12);
+          ctx.lineTo(p.x + w / 2 + 20, p.y - 12);
+          ctx.lineTo(p.x + w / 2 + 20, p.y - 4);
+          ctx.lineTo(p.x - w / 2 - 20, p.y + 20);
+          ctx.closePath();
+          ctx.fill();
+          ctx.globalAlpha = a * 0.95;
+          ctx.fillStyle = '#ffd166';
+          ctx.beginPath();
+          ctx.moveTo(p.x - w / 2 - 16, p.y + 6);
+          ctx.lineTo(p.x + w / 2 + 16, p.y - 12);
+          ctx.lineTo(p.x + w / 2 + 24, p.y - 6);
+          ctx.lineTo(p.x - w / 2 - 8, p.y + 12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#070a12';
         ctx.strokeText(p.text, p.x, p.y);
+        const g = ctx.createLinearGradient(0, p.y - 12, 0, p.y + 10);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.55, p.color);
+        g.addColorStop(1, p.color);
         if (p.glow) {
           ctx.save();
           ctx.shadowColor = p.glow;
           ctx.shadowBlur = 12;
-          ctx.fillStyle = p.color;
+          ctx.fillStyle = g;
           ctx.fillText(p.text, p.x, p.y);
           ctx.restore();
         } else {
-          ctx.fillStyle = p.color;
+          ctx.fillStyle = g;
           ctx.fillText(p.text, p.x, p.y);
         }
       }

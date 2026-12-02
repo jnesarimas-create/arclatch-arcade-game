@@ -180,8 +180,7 @@ function frame(now) {
     if (G.shearPending && G.frame >= 2) {
       G.shearPending = false;
       detonateArcWire(G);
-      // Freeze the snap frame so the screenshot catches the corridor +
-      // dying enemies at full brightness regardless of capture latency.
+      // Freeze the snap frame so the capture catches the corridor bright.
       if (G.freezeAfterShear) G.frozen = true;
     }
   }

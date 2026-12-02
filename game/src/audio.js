@@ -1,6 +1,4 @@
-// audio.js — zero-asset Web Audio procedural synth: pin clank, voltage hum,
-// snap crack, klaxon, bassline. No audio files, no network. Lazily created on
-// the first user gesture (autoplay policy); silent in headless capture.
+// audio.js — procedural Web Audio synth, no audio files; lazy on first gesture.
 export function createAudio() {
   const audio = {
     ctx: null,

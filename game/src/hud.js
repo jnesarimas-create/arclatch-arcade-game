@@ -1,7 +1,9 @@
-// hud.js — persistent top arcade HUD + attract & Game Over plaques.
-// HUD invariant (ALL 4 shots): Score at the top, Wave number, Lives + Credits corner.
+// hud.js — persistent top arcade HUD + attract
 import { COMBO_FUSE_MAX, HUD_H, PAL, multLabel } from './constants.js';
 import { formatScore } from './scoring.js';
+
+// Shared font shorthand (Rev 13): one F()
+const F = (w, s) => `${w} ${s}px "Trebuchet MS", Verdana, sans-serif`;
 
 function diamonds(ctx, x, y, lives) {
   for (let i = 0; i < 3; i++) {
@@ -26,7 +28,7 @@ function diamonds(ctx, x, y, lives) {
 
 export function drawHUD(ctx, G) {
   const s = G.scoring;
-  // Top bar: 72 px riveted gunmetal arcade bezel with a brass underside rule.
+  // Top bar: 72 px riveted gunmetal bezel,
   const barGrad = ctx.createLinearGradient(0, 0, 0, HUD_H);
   barGrad.addColorStop(0, '#1b2231');
   barGrad.addColorStop(0.55, '#0d111a');
@@ -47,12 +49,11 @@ export function drawHUD(ctx, G) {
     ctx.fill();
   }
 
-  // Top-Left: SCORE label + 36 px bold tabular numerals in a recessed dark
-  // LED well, + compact HI in its own well.
+  // Top-Left: SCORE + 36 px tabular numerals
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = PAL.dim;
-  ctx.font = '700 13px Trebuchet MS, Verdana, sans-serif';
+  ctx.font = F(700, 13);
   ctx.fillText('SCORE', 28, 22);
   ctx.fillStyle = '#05070c';
   ctx.strokeStyle = '#232938';
@@ -62,10 +63,10 @@ export function drawHUD(ctx, G) {
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 36px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 36);
   ctx.fillText(formatScore(s.score), 28, 58);
   ctx.fillStyle = PAL.dim;
-  ctx.font = '700 13px Trebuchet MS, Verdana, sans-serif';
+  ctx.font = F(700, 13);
   ctx.fillText('HI', 200, 22);
   ctx.fillStyle = '#05070c';
   ctx.beginPath();
@@ -73,13 +74,48 @@ export function drawHUD(ctx, G) {
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#ffd23e';
-  ctx.font = '700 20px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 20);
   ctx.fillText(formatScore(Math.max(s.hi, s.score)), 202, 54);
 
-  // Top-Center: beveled WAVE plate + Voltage Multiplier pill + segmented
-  // Combo Fuse meter beneath (8 glowing segments). Rev 5: 4–6 px cleaner
-  // internal vertical spacing so the fuse bar sits fully above the yellow
-  // divider line (Rev 4 fuse at y 67–71 overlapped the divider at y 70).
+  // Rev 14: embossed ARCLATCH badge on the top
+  ctx.fillStyle = '#0a0e17';
+  ctx.strokeStyle = PAL.hudBrass;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(390, 13, 150, 32, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(396, 15);
+  ctx.lineTo(534, 15);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd166';
+  ctx.font = F(800, 15);
+  ctx.fillText('A R C L A T C H', 465, 35);
+
+  // Rev 15: BEST CHAIN well (740-890) mirrors
+  ctx.fillStyle = '#0a0e17';
+  ctx.strokeStyle = PAL.hudBrass;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(740, 13, 150, 32, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(746, 15);
+  ctx.lineTo(884, 15);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd166';
+  ctx.font = F(800, 15);
+  ctx.fillText(`BEST CHAIN ${Math.max(1, s.bestShear)}×`, 815, 35);
+
+  // Top-Center: WAVE plate + Voltage pill +
   const waveText = `WAVE ${String(G.waves.wave).padStart(2, '0')}`;
   ctx.textAlign = 'center';
   const plateGrad = ctx.createLinearGradient(0, 8, 0, 36);
@@ -100,7 +136,7 @@ export function drawHUD(ctx, G) {
   ctx.lineTo(640 + bw / 2 - 6, 10);
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 26px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 26);
   ctx.fillText(waveText, 640, 30);
   // Voltage pill.
   const multText = multLabel(s.mult);
@@ -112,9 +148,9 @@ export function drawHUD(ctx, G) {
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = over ? '#3a2c00' : '#4ef2ff';
-  ctx.font = '700 13px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 13);
   ctx.fillText(multText, 640, 55);
-  // Segmented Combo Fuse meter beneath the pill (y 63–66, divider at 70).
+  // Segmented Combo Fuse meter beneath the
   if (s.fuseT > 0) {
     const lit = Math.round((s.fuseT / COMBO_FUSE_MAX) * 8);
     for (let i = 0; i < 8; i++) {
@@ -123,11 +159,7 @@ export function drawHUD(ctx, G) {
     }
   }
 
-  // Top-Right: LIVES label left of the diamonds + CREDITS pill in recessed
-  // slot plates. Rev 5: LIVES in crisp #b8c7e0 13 px bold caps LEFT of the
-  // three cyan diamonds (Rev 4 put a tiny grey LIVES at the far right).
-  // Sized for 256x160 thumbnail legibility: 18 px glowing diamonds,
-  // 18 px CREDITS readout in high-contrast #05080f wells.
+  // Top-Right: LIVES diamonds + CREDITS pill,
   ctx.fillStyle = '#05070c';
   ctx.strokeStyle = '#232938';
   ctx.lineWidth = 1;
@@ -137,7 +169,7 @@ export function drawHUD(ctx, G) {
   ctx.stroke();
   ctx.textAlign = 'left';
   ctx.fillStyle = '#b8c7e0';
-  ctx.font = '700 13px Trebuchet MS, Verdana, sans-serif';
+  ctx.font = F(700, 13);
   ctx.fillText('LIVES', 1116, 28);
   diamonds(ctx, 1180, 27, G.player.lives);
   ctx.fillStyle = '#05080f';
@@ -148,12 +180,12 @@ export function drawHUD(ctx, G) {
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#ffd23e';
-  ctx.font = '700 18px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 18);
   ctx.textAlign = 'center';
   ctx.fillText(`CREDITS ${String(G.player.credits).padStart(2, '0')}`, 1180, 64);
   ctx.textAlign = 'left';
 
-  // Bottom steel rail: machined 24 px control strip (keyboard + mouse).
+  // Bottom steel rail: machined 24 px control
   const stripGrad = ctx.createLinearGradient(0, 776, 0, 800);
   stripGrad.addColorStop(0, '#1a2030');
   stripGrad.addColorStop(1, '#0d111a');
@@ -169,7 +201,7 @@ export function drawHUD(ctx, G) {
   }
   ctx.textAlign = 'center';
   ctx.fillStyle = '#c8a24a';
-  ctx.font = '700 13px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 13);
   ctx.fillText('WASD MOVE  •  LMB PIN  •  RMB / SPACE SNAP  •  SHIFT DASH  •  R RESTART', 640, 793);
   ctx.textAlign = 'left';
 }
@@ -181,30 +213,30 @@ export function drawAttract(ctx, G) {
   ctx.textAlign = 'center';
   // Title.
   ctx.fillStyle = '#4ef2ff';
-  ctx.font = '700 84px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 84);
   ctx.lineWidth = 8;
   ctx.strokeStyle = PAL.outline;
   ctx.strokeText('ARCLATCH', 640, 300);
   ctx.fillText('ARCLATCH', 640, 300);
   ctx.fillStyle = '#ffd23e';
-  ctx.font = '700 26px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 26);
   ctx.fillText('HIGH-VOLTAGE FOUNDRY ARCADE', 640, 344);
   // How to play (one rule in ten seconds).
   ctx.fillStyle = '#f4f7fb';
-  ctx.font = '700 20px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 20);
   ctx.fillText('CLICK to plant Anchor Pins  •  SPACE to snap the Arc-Wire  •  SHIFT to dash', 640, 420);
   ctx.fillStyle = PAL.dim;
-  ctx.font = '400 17px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(400, 17);
   ctx.fillText('Slice enemies on the wire. Longer wires and hotter charges pay more. Graze for +150.', 640, 452);
   ctx.fillText('WASD / Arrows to move  •  R to restart  •  P to pause', 640, 480);
   // Blinking start prompt.
   if (Math.floor(G.t * 1.6) % 2 === 0) {
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 24px "Trebuchet MS", Verdana, sans-serif';
+    ctx.font = F(700, 24);
     ctx.fillText('— CLICK OR PRESS SPACE TO START —', 640, 560);
   }
   ctx.fillStyle = PAL.dim;
-  ctx.font = '400 15px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(400, 15);
   ctx.fillText(`HI ${formatScore(G.scoring.hi)}`, 640, 620);
   ctx.restore();
 }
@@ -215,19 +247,17 @@ export function drawPause(ctx, G) {
   ctx.fillRect(0, HUD_H, 1280, 800 - HUD_H);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.font = '700 44px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 44);
   ctx.fillText('PAUSED', 640, 400);
   ctx.fillStyle = PAL.dim;
-  ctx.font = '400 18px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(400, 18);
   ctx.fillText('P / Esc to resume  •  R to restart', 640, 440);
   ctx.restore();
 }
 
 export function drawGameOver(ctx, G) {
   const s = G.scoring;
-  // Frozen kill frame beneath is already drawn; dim it with a radial
-  // spotlight cutout over the fatal collision point (160 px radius at only
-  // 10% dim near the kill point so the wreck stays bright next to the card.
+  // Dim the frozen kill frame with a radial
   const p = G.player;
   ctx.save();
   const dimGrad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 340);
@@ -236,7 +266,7 @@ export function drawGameOver(ctx, G) {
   dimGrad.addColorStop(1, 'rgba(8,10,16,0.35)');
   ctx.fillStyle = dimGrad;
   ctx.fillRect(0, HUD_H, 1280, 800 - HUD_H);
-  // Warm blast bounce glow on the steel tile under the impact point (Rev 12).
+  // Warm blast bounce glow on the steel tile
   const bg2 = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, 85);
   bg2.addColorStop(0, 'rgba(255,122,26,0.16)');
   bg2.addColorStop(1, 'rgba(255,122,26,0)');
@@ -244,8 +274,7 @@ export function drawGameOver(ctx, G) {
   ctx.beginPath();
   ctx.arc(p.x, p.y, 85, 0, Math.PI * 2);
   ctx.fill();
-  // Shattered chassis at the rammer's nose (Rev 9: shards flung leftward
-  // along the charge vector, scaled 1.55x past the flash core).
+  // Shattered chassis at the rammer's nose
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.scale(1.55, 1.55);
@@ -266,7 +295,7 @@ export function drawGameOver(ctx, G) {
     ctx.fill();
     ctx.stroke();
   }
-  // Flame triangles, biased left along the momentum vector.
+  // Flame triangles, biased left along the
   ctx.fillStyle = '#ff7a1a';
   for (const [x1, y1, x2, y2, x3, y3] of [[-34, -20, -28, -34, -16, -22], [-44, 6, -56, -4, -42, 14], [-10, 26, -20, 40, 0, 34]]) {
     ctx.beginPath();
@@ -276,7 +305,7 @@ export function drawGameOver(ctx, G) {
     ctx.closePath();
     ctx.fill();
   }
-  // Spark dots: mostly left with the shards, two trailing right past the plow.
+  // Spark dots: mostly left with the shards,
   ctx.fillStyle = '#ffd166';
   for (const [sx, sy] of [[-52, -6], [44, -18], [50, 16], [-46, 24], [-8, -44], [26, 34]]) {
     ctx.beginPath();
@@ -318,7 +347,7 @@ export function drawGameOver(ctx, G) {
   ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  // Molten debris streaks at the kill point (jittered angles/lengths, Rev 9).
+  // Molten debris streaks at the kill point
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.4 + (i % 2 ? 0.22 : -0.18);
     const r0 = 36 + (i % 3) * 4, r1 = r0 + 18 + (i % 3) * 8;
@@ -329,7 +358,7 @@ export function drawGameOver(ctx, G) {
     ctx.lineTo(p.x + Math.cos(a) * r1, p.y + Math.sin(a) * r1);
     ctx.stroke();
   }
-  // Heavy ANVIL-RAM serrated tungsten plow on top of the impact blast.
+  // Heavy ANVIL-RAM serrated tungsten plow on
   const ram = G.enemies.find((e) => e.type === 'ram');
   if (ram) {
     ctx.save();
@@ -348,7 +377,7 @@ export function drawGameOver(ctx, G) {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-    // Twin tread-scorch tracks + friction sparks (Rev 11).
+    // Twin tread-scorch tracks + friction
     ctx.save();
     const dx = Math.cos(ram.angle), dy = Math.sin(ram.angle);
     const px = -dy, py = dx;
@@ -377,18 +406,20 @@ export function drawGameOver(ctx, G) {
     }
     ctx.restore();
   }
-  // Arcade card 500x290, 88% opacity plaque, offset up-left (center 620,385).
+  // Arcade card 500x290, 88% opacity plaque,
   const cx = 620 - 250;
   const cy = 385 - 145;
-  // Soft dark drop-shadow halo behind the card (Rev 12).
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.65)';
-  ctx.shadowBlur = 28;
+  // Layered drop shadow (Rev 13): 3
+  for (const [e, a] of [[18, 0.14], [10, 0.34], [4, 0.62]]) {
+    ctx.fillStyle = `rgba(3,5,10,${a})`;
+    ctx.beginPath();
+    ctx.roundRect(cx - e, cy - e, 500 + 2 * e, 290 + 2 * e, 10 + e / 2);
+    ctx.fill();
+  }
   ctx.fillStyle = 'rgba(8,11,18,0.88)';
   ctx.beginPath();
   ctx.roundRect(cx, cy, 500, 290, 10);
   ctx.fill();
-  ctx.restore();
   ctx.strokeStyle = '#ff4a3d';
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -399,30 +430,40 @@ export function drawGameOver(ctx, G) {
   ctx.beginPath();
   ctx.roundRect(cx + 6, cy + 6, 488, 278, 8);
   ctx.stroke();
+  // Rev 15: badge text centered
+  ctx.fillStyle = '#0a0e17';
+  ctx.strokeStyle = PAL.hudBrass;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(540, cy - 14, 160, 22, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffd166';
+  ctx.font = F(800, 14);
   ctx.textAlign = 'center';
-  // Header GAME OVER (48 px) and primary readout FINAL SCORE (54 px gold
-  // numerals) — sized to stay legible at 256x160.
+  ctx.textBaseline = 'middle';
+  ctx.fillText('A R C L A T C H', 620, cy - 3);
+  ctx.textBaseline = 'alphabetic';
+  // GAME OVER header (48 px) + FINAL SCORE
   ctx.fillStyle = '#ff4a3d';
-  ctx.font = '700 48px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 48);
   ctx.fillText('GAME OVER', 620, cy + 60);
   // Primary readout FINAL SCORE.
   ctx.fillStyle = PAL.dim;
-  ctx.font = '700 15px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 15);
   ctx.fillText('FINAL SCORE', 620, cy + 96);
   ctx.fillStyle = '#ffd23e';
-  ctx.font = '700 54px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 54);
   ctx.fillText(formatScore(s.score), 620, cy + 150);
   // Run stats row.
   ctx.fillStyle = '#f4f7fb';
-  ctx.font = '700 18px "Trebuchet MS", Verdana, sans-serif';
-  ctx.fillText(`WAVE ${String(G.waves.wave).padStart(2, '0')}  •  BEST SHEAR ${s.bestShear}x  •  PEAK x${s.peakMult}`, 620, cy + 184);
+  ctx.font = F(700, 18);
+  ctx.fillText(`WAVE ${String(G.waves.wave).padStart(2, '0')}  •  BEST SHEAR ${s.bestShear}×  •  PEAK ×${s.peakMult}`, 620, cy + 184); // Rev 17: × glyph everywhere (was lowercase x)
   // Cause of death.
   ctx.fillStyle = '#ff8a9a';
-  ctx.font = '700 17px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 17);
   ctx.fillText(`DESTROYED BY: ${G.deathReason || 'FOUNDRY HAZARD'}`, 620, cy + 216);
-  // Restart prompt: permanent amber-gold button, pulses (alpha 0.85–1.0)
-  // but NEVER blinks off (Rev 4 caught a blink-off phase); 360 px wide so
-  // the 19 px text fits (Rev 5: 280 px overflowed, read "PLAY AGAI").
+  // Restart prompt: amber-gold button, pulses
   const btnA = 0.85 + 0.15 * Math.sin(G.t * 4);
   ctx.save();
   ctx.globalAlpha = btnA;
@@ -434,7 +475,7 @@ export function drawGameOver(ctx, G) {
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#0b0e14';
-  ctx.font = '700 19px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 19);
   ctx.fillText('[ SPACE / CLICK ]  PLAY AGAIN', 620, cy + 258);
   ctx.restore();
   ctx.restore();
@@ -446,7 +487,7 @@ export function drawWaveBanner(ctx, G) {
   ctx.save();
   ctx.globalAlpha = a;
   ctx.textAlign = 'center';
-  ctx.font = '700 40px "Trebuchet MS", Verdana, sans-serif';
+  ctx.font = F(700, 40);
   ctx.lineWidth = 7;
   ctx.strokeStyle = PAL.outline;
   ctx.strokeText(G.waves.bannerText, 640, 200);

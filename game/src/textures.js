@@ -1,11 +1,11 @@
-// textures.js — procedural offscreen foundry deck, baked once (seeded PRNG).
-import { CONDUIT_R, CONDUITS, DECK, GRATE_XS, HATCH_GATES, PAL } from './constants.js';
+// textures.js — baked foundry deck (seeded
+import { CONDUIT_R, CONDUITS, DECK, GRATE_XS, HATCH_GATES, PAL, SUB_BAYS } from './constants.js';
 import { mulberry32, range } from './rng.js';
 
 const TEX_SEED = 20261202;
 
 function shade(hex, amt) {
-  // amt > 0 lightens, < 0 darkens; returns an rgb() string.
+  // amt > 0 lightens, < 0 darkens; returns an
   const n = parseInt(hex.slice(1), 16);
   const r = Math.min(255, Math.max(0, (n >> 16) + amt));
   const g = Math.min(255, Math.max(0, ((n >> 8) & 0xff) + amt));
@@ -24,8 +24,7 @@ export function buildDeckTexture() {
   c.fillStyle = PAL.floor;
   c.fillRect(0, 0, 1280, 800);
 
-  // Machined seam plates: 6 x 4 plates with per-plate brightness jitter and
-  // a diagonal brushed gradient so no two plates read as the same flat fill.
+  // Machined seam plates: 6 x 4, per-plate
   const plateW = 200;
   const plateH = 167;
   for (let gx = 0; gx < 6; gx++) {
@@ -36,7 +35,7 @@ export function buildDeckTexture() {
       const base = (gx + gy) % 2 === 0 ? shade(PAL.floorAlt, jitter) : shade(PAL.floor, jitter);
       c.fillStyle = base;
       c.fillRect(x, y, plateW, plateH);
-      // Brushed diagonal sheen, alternating direction per plate.
+      // Brushed diagonal sheen, alternating
       const grad = c.createLinearGradient(x, y, x + plateW, y + plateH);
       if ((gx + gy) % 2 === 0) {
         grad.addColorStop(0, 'rgba(255,255,255,0.03)');
@@ -52,10 +51,26 @@ export function buildDeckTexture() {
     }
   }
 
-  // Brushed steel grain: short horizontal strokes in slightly
-  // lighter/darker steel, brass and rust, plus a few vertical scratches.
-  // Rev 4: alpha cut ~45% (0.006–0.019) so the floor reads cleanly and the
-  // foreground combat carries the PNG entropy, not the deck noise.
+  // Rev 17: machined center-bay chamfers — recessed beveled inner plate
+  // edges + a stronger diagonal highlight on the 4 middle plates only,
+  // so the central 55% reads as foundry armor, not flat matte canvas.
+  for (const gx of [2, 3]) {
+    for (const gy of [1, 2]) {
+      const x = DECK.x + gx * plateW, y = DECK.y + gy * plateH;
+      const hg = c.createLinearGradient(x, y, x + plateW, y + plateH);
+      hg.addColorStop(0, 'rgba(200,210,224,0.045)');
+      hg.addColorStop(1, 'rgba(0,0,0,0.05)');
+      c.fillStyle = hg;
+      c.fillRect(x, y, plateW, plateH);
+      c.strokeStyle = 'rgba(200,210,224,0.07)';
+      c.lineWidth = 2;
+      c.beginPath(); c.moveTo(x + 8, y + plateH - 8); c.lineTo(x + 8, y + 8); c.lineTo(x + plateW - 8, y + 8); c.stroke();
+      c.strokeStyle = 'rgba(0,0,0,0.20)';
+      c.beginPath(); c.moveTo(x + plateW - 8, y + 8); c.lineTo(x + plateW - 8, y + plateH - 8); c.lineTo(x + 8, y + plateH - 8); c.stroke();
+    }
+  }
+
+  // Brushed steel grain: alpha 0.006-0.019 so
   for (let i = 0; i < 500; i++) {
     const x = range(rng, DECK.x, DECK.x + DECK.w);
     const y = range(rng, DECK.y, DECK.y + DECK.h);
@@ -96,7 +111,7 @@ export function buildDeckTexture() {
   }
   c.globalAlpha = 1;
 
-  // Seam lines with a 1 px bevel highlight (machined edge).
+  // Seam lines with a 1 px bevel highlight
   c.strokeStyle = PAL.seam;
   c.lineWidth = 2;
   for (let gx = 1; gx < 6; gx++) {
@@ -126,7 +141,7 @@ export function buildDeckTexture() {
     c.stroke();
   }
 
-  // Bolt rivets at plate corners: dark ring, steel mid, specular dot.
+  // Bolt rivets at plate corners: dark ring,
   for (let gx = 0; gx <= 6; gx++) {
     for (let gy = 0; gy <= 4; gy++) {
       const x = DECK.x + gx * plateW;
@@ -146,7 +161,40 @@ export function buildDeckTexture() {
     }
   }
 
-  // Recessed furnace floor grates: baked recess + slot shadows only; glowing bars are per-frame (drawVents).
+  // Rev 17: inset trenches — 3D recessed pits. Seams/rivets are baked
+  // BEFORE this loop, so the opaque pit fill already suppresses them
+  // inside the box; the frame is drawn cleanly above the baked seams.
+  for (const b of SUB_BAYS) {
+    const { x, y, w, h } = b;
+    if (b.seal) continue; // Rev 17: seal is drawn at runtime above the
+    // deck texture (renderer drawFloorSeal) so no seam/rivet can stamp it.
+    c.fillStyle = '#05080e';
+    c.beginPath(); c.roundRect(x, y, w, h, 8); c.fill();
+    c.strokeStyle = 'rgba(200,210,224,0.16)'; c.lineWidth = 1.5;
+    c.beginPath(); c.roundRect(x + 1, y + 1, w - 2, h - 2, 7); c.stroke();
+    c.strokeStyle = 'rgba(0,0,0,0.5)';
+    c.beginPath(); c.moveTo(x + 8, y + h); c.lineTo(x + w - 8, y + h); c.stroke();
+    // Deep dark inner-wall shadow bevel on all 4 edges (3D recess).
+    const bevel = (x0, y0, x1, y1, g0, g1) => {
+      const g = c.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0) || w, Math.abs(y1 - y0) || h);
+    };
+    bevel(x, y, x, y + 10, 0, 0); bevel(x, y + h - 10, x, y + h, 0, 0);
+    bevel(x, y, x + 10, y, 0, 0); bevel(x + w - 10, y, x + w, y, 0, 0);
+    for (let ly = y + 16; ly < y + h - 10; ly += 22) {
+      c.fillStyle = '#141a24'; c.fillRect(x + 12, ly, w - 24, 6);
+      c.fillStyle = 'rgba(200,210,224,0.10)'; c.fillRect(x + 12, ly, w - 24, 1);
+    }
+    // 2 heavy dark-iron vertical cross-girders across the louvers.
+    for (const gx of [x + w / 3, x + (2 * w) / 3]) {
+      c.fillStyle = '#0d1119'; c.fillRect(gx - 5, y + 4, 10, h - 8);
+      c.fillStyle = 'rgba(200,210,224,0.14)'; c.fillRect(gx - 5, y + 4, 1, h - 8);
+      c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(gx + 4, y + 4, 1, h - 8);
+    }
+  }
+
+  // Floor grates: baked recess + slot shadows;
   for (const gx of GRATE_XS) {
     for (const gy of [DECK.y + 16, DECK.y + DECK.h - 16]) {
       c.fillStyle = '#0a0e16';
@@ -160,21 +208,20 @@ export function buildDeckTexture() {
     }
   }
 
-  // Perimeter safety-stripe rails: each wall gets its own straight striped band.
+  // Perimeter safety-stripe rails: each wall
   const stripe = 14;
   c.save();
   c.beginPath();
   c.rect(DECK.x - 16, DECK.y - 16, DECK.w + 32, DECK.h + 32);
   c.rect(DECK.x, DECK.y, DECK.w, DECK.h);
   c.clip('evenodd');
-  // Top + bottom bands: vertical brass bars, 14 px on / 14 px off.
+  // Top + bottom bands: vertical brass bars,
   for (let x = DECK.x - 40; x < DECK.x + DECK.w + 40; x += stripe * 2) {
     c.fillStyle = PAL.railBrass;
     c.fillRect(x, DECK.y - 16, stripe, 16);
     c.fillRect(x, DECK.y + DECK.h, stripe, 16);
   }
-  // Left + right bands: horizontal brass bars, 14 px on / 14 px off
-  // (between the top and bottom bands so the corners stay clean).
+  // Left/right bands: horizontal brass bars,
   for (let y = DECK.y; y < DECK.y + DECK.h; y += stripe * 2) {
     c.fillStyle = PAL.railBrass;
     c.fillRect(DECK.x - 16, y, 16, stripe);
@@ -184,7 +231,7 @@ export function buildDeckTexture() {
   c.strokeStyle = PAL.railDark;
   c.lineWidth = 4;
   c.strokeRect(DECK.x - 16, DECK.y - 16, DECK.w + 32, DECK.h + 32);
-  // Chamfer highlight on the rail's outer top edge, shadow on its bottom edge.
+  // Chamfer highlight on the rail's outer top
   c.strokeStyle = 'rgba(255,220,140,0.55)';
   c.lineWidth = 2;
   c.beginPath();
@@ -197,7 +244,7 @@ export function buildDeckTexture() {
   c.lineTo(DECK.x + DECK.w + 16, DECK.y + DECK.h + 16);
   c.stroke();
 
-  // Corner arc pylons: quarter-circle plates with a glowing amber lamp.
+  // Corner arc pylons: quarter-circle plates
   const corners = [
     [DECK.x - 16, DECK.y - 16, 0],
     [DECK.x + DECK.w + 16, DECK.y - 16, Math.PI / 2],
@@ -232,7 +279,7 @@ export function buildDeckTexture() {
     c.fill();
   }
 
-  // Perimeter spawn hatch doors: baked recess + frame + unlit strobe slots; shutters are dynamic.
+  // Hatch doors: baked recess + frame + unlit
   for (const g of HATCH_GATES) {
     const w = g.o === 'h' ? 56 : 16;
     const h = g.o === 'h' ? 16 : 56;
@@ -243,7 +290,7 @@ export function buildDeckTexture() {
     c.strokeStyle = '#3a4358';
     c.lineWidth = 1.5;
     c.stroke();
-    // Unlit amber strobe slots (two short bars across the recess).
+    // Unlit amber strobe slots (two short bars
     c.fillStyle = '#4a3410';
     if (g.o === 'h') {
       c.fillRect(g.x - 18, g.y - 2, 12, 4);
@@ -254,7 +301,7 @@ export function buildDeckTexture() {
     }
   }
 
-  // Floor Overcharge Conduits: brass-ringed capacitor pads, ring + pad baked.
+  // Floor Overcharge Conduits: brass-ringed
   for (const cd of CONDUITS) {
     c.save();
     c.strokeStyle = '#8a6d1f';
@@ -302,7 +349,7 @@ export function buildDeckTexture() {
     c.restore();
   }
 
-  // Recessed floor power-bus channels (Rev 10): conduit to hazard wall; pips per-frame.
+  // Recessed floor power-bus channels (Rev
   for (const cd of CONDUITS) {
     const x0 = cd.x < 640 ? DECK.x : cd.x + CONDUIT_R;
     const x1 = cd.x < 640 ? cd.x - CONDUIT_R : DECK.x + DECK.w;
@@ -323,7 +370,7 @@ export function buildDeckTexture() {
     c.stroke();
   }
 
-  // Crisp corner industrial bay brackets around the center plate (Rev 10).
+  // Crisp corner industrial bay brackets
   c.save();
   c.globalAlpha = 0.5;
   c.strokeStyle = '#3a4358';
@@ -337,7 +384,7 @@ export function buildDeckTexture() {
   }
   c.restore();
 
-  // Machined floor stencil: recessed grate cross-treads (alpha <= 0.14); label is per-frame.
+  // Floor stencil: recessed grate cross-treads
   c.save();
   c.globalAlpha = 0.12;
   c.strokeStyle = '#3a4358';
@@ -357,7 +404,7 @@ export function buildDeckTexture() {
   }
   c.restore();
 
-  // Warm furnace glow + overhead radial vignette (kept gentle: strong gradients bloat the PNG).
+  // Warm furnace glow + radial vignette (kept
   const warm = c.createRadialGradient(640, 40, 20, 640, 40, 460);
   warm.addColorStop(0, 'rgba(255,122,26,0.05)');
   warm.addColorStop(0.5, 'rgba(255,122,26,0.018)');

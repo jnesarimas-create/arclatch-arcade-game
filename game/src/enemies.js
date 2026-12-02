@@ -1,4 +1,4 @@
-// enemies.js — 5 enemy archetypes, telegraphs, Warden shield-arc math, deathReason tagging.
+// enemies.js — 5 archetypes, telegraphs,
 import { DECK, ENEMIES, HATCH_GATES } from './constants.js';
 import { clamp, dist, range } from './rng.js';
 import { startBackfeed } from './wire.js';
@@ -32,7 +32,7 @@ export function spawnEnemy(G, type, x, y) {
   return e;
 }
 
-// Perimeter hatch gates: spawn points along the deck rim.
+// Perimeter hatch gates: spawn points along
 export function hatchPoint(G) {
   const side = Math.floor(G.rng() * 4);
   const m = 30;
@@ -42,8 +42,7 @@ export function hatchPoint(G) {
   return { x: DECK.x + DECK.w - 14, y: range(G.rng, DECK.y + m, DECK.y + DECK.h - m) };
 }
 
-// Spawn through the nearest hatch door and flash it open (0.75 s) so the
-// door visibly opens when it spawns an enemy.
+// Spawn via the nearest hatch door, flash it
 export function spawnFromHatch(G, type) {
   const hp = hatchPoint(G);
   const e = spawnEnemy(G, type, hp.x, hp.y);
@@ -63,7 +62,7 @@ export function updateEnemies(G, dt) {
     if (e.dead) continue;
     e.t += dt;
     if (e.flash > 0) e.flash -= dt;
-    // Dying (sheared): freeze for 0.12 s so the slice reads, then remove.
+    // Dying (sheared): freeze for 0.12 s so
     if (e.dying) {
       e.dieT += dt;
       if (e.dieT > 0.12) e.dead = true;
@@ -85,7 +84,7 @@ export function updateEnemies(G, dt) {
       e.x += e.vx * dt;
       e.y += e.vy * dt;
     } else if (e.type === 'cutter') {
-      // Wire-Biter: lunges at the rig; near a locked Arc-Wire it bites and surges.
+      // Wire-Biter: lunges at the rig; near a
       e.angle = angToPlayer;
       const sp = e.lunging ? e.speed * 1.9 : e.speed;
       e.vx = Math.cos(e.angle) * sp;
@@ -103,7 +102,7 @@ export function updateEnemies(G, dt) {
         e.biteT = 0;
       }
     } else if (e.type === 'ram') {
-      // Telegraphed Charger: locks a 36 px Charge Lane for 0.85 s, then rockets.
+      // Telegraphed Charger: locks a 36 px
       if (e.state === 'active') {
         e.state = 'aim';
         e.stateT = 0.85;
@@ -129,7 +128,7 @@ export function updateEnemies(G, dt) {
         }
       }
     } else if (e.type === 'mortar') {
-      // Area Denier: drifts slowly, lobs shells onto expanding Hazard Rings.
+      // Area Denier: drifts slowly, lobs
       e.angle = angToPlayer;
       e.x += Math.cos(e.angle) * e.speed * dt;
       e.y += Math.sin(e.angle) * e.speed * dt;
@@ -142,7 +141,7 @@ export function updateEnemies(G, dt) {
         G.audio.lob();
       }
     } else if (e.type === 'warden') {
-      // Wave Captain: slow advance, rotating titanium shield arcs, amber rear core.
+      // Wave Captain: slow advance, rotating
       e.angle = angToPlayer;
       e.shieldA += dt * 0.9;
       e.x += Math.cos(e.angle) * e.speed * dt;
@@ -150,17 +149,17 @@ export function updateEnemies(G, dt) {
       e.stateT -= dt;
       if (e.stateT <= 0) {
         e.stateT = range(G.rng, 2.6, 3.4);
-        // Warden spawns a pair of beetles as escorts.
+        // Warden spawns a pair of beetles as
         spawnFromHatch(G, 'beetle');
       }
     }
     e.x = clamp(e.x, DECK.x + e.r * 0.5, DECK.x + DECK.w - e.r * 0.5);
     e.y = clamp(e.y, DECK.y + e.r * 0.5, DECK.y + DECK.h - e.r * 0.5);
 
-    // Contact with the rig hurts (unless dashing/invulnerable).
+    // Contact with the rig hurts (unless
     if (!p.dead && p.invulnT <= 0 && p.dashT <= 0 && d < e.r + p.r - 2) {
       damagePlayer(G, enemyDeathName(e.type));
-      // Knock the enemy back so it does not chain-hit during recovery.
+      // Knock the enemy back so it does not
       e.x -= Math.cos(angToPlayer) * 30;
       e.y -= Math.sin(angToPlayer) * 30;
     }
@@ -177,12 +176,13 @@ export function enemyDeathName(type) {
   return 'FOUNDRY HAZARD';
 }
 
-// Hazard rings expand to 72 px over 1.1 s, then leave a 2.5 s molten slag patch.
+// Hazard rings expand to 72 px over 1.1 s,
+// Rev 16: G.mortarLock freezes ring fuses (staged warden).
+// Rings always render live at 0.4 / 0.2.
 export function updateHazards(G, dt) {
   for (const r of G.rings) {
-    r.t += dt;
-    // Clamp so staged negative t (rings re-timed for capture latency)
-    // never yields a negative radius (canvas arc would throw).
+    if (!G.mortarLock) r.t += dt;
+    // Clamp staged negative t so arc radius
     r.r = Math.max(2, 8 + (r.maxR - 8) * Math.min(1, r.t / r.fuse));
     if (r.t >= r.fuse && !r.armed) {
       r.armed = true;
