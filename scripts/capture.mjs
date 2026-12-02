@@ -1,21 +1,4 @@
 // ARCLATCH — scripts/capture.mjs
-// Deterministic Playwright real-play capture: serves game/ on an ephemeral
-// port, then renders the four choreographed shots (1280x800) from the game's
-// own ?shot= staging (?shot=cover|tether|warden|gameover, seed=7) and
-// captures them with real browser rendering. Every state read comes from
-// the game's own window.__ARCLATCH__ hook; the cover shot's shear is
-// triggered by the staged frame-2 detonation, the tether shot moves the
-// real mouse to the aim target, and the rest settle naturally.
-// Every PNG is post-processed through scripts/postprocess.py (Pillow
-// libimagequant 256-color + oxipng -o max, deterministic) — never edited
-// or composited. Exits 1 on any console error, any external network
-// request, or any missed wait / wrong staged state.
-//
-// Usage: node scripts/capture.mjs [--out <dir>]  (default: screenshots/)
-// Writes screenshots/01-cover.png, 02-tether-setup.png,
-// 03-warden-overload.png, 04-gameover.png and
-// ~/workspace/arclatch-arcade-game-lab/contact-sheet-preview.jpg, and
-// prints a JSON summary.
 
 import { createReadStream, statSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -110,12 +93,7 @@ async function hudState() {
   });
 }
 
-// Pixel & layout telemetry for one shot, read from the live canvas right
-// before the screenshot so the boxes match the captured frame:
-// (a) strict 0 bounding-box overlap between the HUD bar, floating popups,
-// Anchor Pins, LATCH-01 and the Game Over plaque; (b) whiteout ratio — the
-// share of pixels with R,G,B > 240 inside each dying enemy's bounding box
-// (the cover's bisected halves must stay under 35% saturated white).
+// Pixel & layout telemetry for one shot, read f
 async function pixelTelemetry(shotName) {
   return page.evaluate((name) => {
     const G = window.__ARCLATCH__;
@@ -131,34 +109,26 @@ async function pixelTelemetry(shotName) {
     G.wire.pins.forEach((pin, i) => {
       boxes.push({ label: `pin${i + 1}`, x: pin.x - 24, y: pin.y - 24, w: 48, h: 48 });
     });
-    // Detonation pins (the frozen cover's shear corridor endpoints) are
-    // stored in shearFx, not wire.pins — include them (Rev 5).
+    // Detonation pins (the frozen cover's shear cor
     if (G.shearFx && G.shearFx.pins) {
       G.shearFx.pins.forEach((pin, i) => {
         boxes.push({ label: `fxpin${i + 1}`, x: pin.x - 24, y: pin.y - 24, w: 48, h: 48 });
       });
     }
     boxes.push({ label: 'player', x: G.player.x - 22, y: G.player.y - 22, w: 44, h: 44 });
-    // Live enemy / boss boxes (Rev 6 — popups must never touch a live
-    // enemy or shield again; the Rev 5 GRAZE +300 sat on the Warden's
-    // shield). Dying enemies are excluded on purpose: their +score kill
-    // popups spawn on them by design, and the whiteout check below already
-    // covers their visual extent. The Warden box (half 90) covers its
-    // Rev 14 shield ring (75.6 px) + margin.
+    // Live enemy / boss boxes (Rev 6 — popups must 
     for (const e of G.enemies) {
       if (e.dying) continue;
       const r = e.type === 'warden' ? 90 : e.r * 1.3 + 8;
       boxes.push({ label: `enemy:${e.type}`, x: e.x - r, y: e.y - r, w: r * 2, h: r * 2 });
     }
-    // Sheared-enemy VFX radii (Rev 7 — the TRIPLE SHEAR callout sat on
-    // the middle enemy's detonation plume): a 44 px box around each dying
-    // enemy, so no popup may touch a detonation plume again.
+    // Sheared-enemy VFX radii (Rev 7 — the TRIPLE S
     for (const e of G.enemies) {
       if (!e.dying) continue;
       boxes.push({ label: `vfx:${e.type}`, x: e.x - 44, y: e.y - 44, w: 88, h: 88 });
     }
     if (G.state === 'gameover') {
-      boxes.push({ label: 'plaque', x: 370, y: 240, w: 500, h: 290 });
+      boxes.push({ label: 'plaque', x: 370, y: 230, w: 500, h: 310 });
     }
     const overlaps = [];
     for (let i = 0; i < boxes.length; i++) {
@@ -173,7 +143,6 @@ async function pixelTelemetry(shotName) {
     const whiteout = [];
     for (const e of G.enemies) {
       if (!e.dying) continue;
-      // Scaled sprite (1.3x) + 18 px split offset + margin (Rev 6).
       const r = e.r * 1.3 + 24;
       const x0 = Math.max(0, Math.floor(e.x - r));
       const y0 = Math.max(0, Math.floor(e.y - r));
@@ -186,16 +155,9 @@ async function pixelTelemetry(shotName) {
       }
       whiteout.push({ type: e.type, ratio: +(white / (w * h)).toFixed(3) });
     }
-    // Figure-ground contrast: mean background deck luminance (sampled on a
-    // 16 px grid, excluding everything within 45 px of any entity, wire,
-    // lane, ring, patch, popup or shear corridor) vs foreground peak
-    // luminance (wire / shear / sprites / HUD), plus a 5x downscaled
-    // 256x160 HUD luminance-range check per well (score / wave / lives).
+    // Figure-ground contrast: mean background deck 
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    // Backfeed orb luminance (Rev 9): the leading surge orb sits at 67%
-    // along the lunging cutter -> player wire (Rev 10: pulled back from
-    // 0.78 so it clears the rig's nose prongs); its white core must read
-    // R>=235, G>=180 so capture timing can never wash it out again.
+    // Backfeed orb luminance (Rev 9): the leading s
     let backfeedOrb = null;
     const bc = G.enemies.find((e) => e.type === 'cutter' && e.lunging && !e.dead);
     if (bc && G.wire.pins.length === 1) {
@@ -250,6 +212,10 @@ async function pixelTelemetry(shotName) {
       }
     }
     const bgMean = bgN > 0 ? bgSum / bgN : 0;
+    // Rev 21: top-canopy wash seam check — sustained level step across each
+    let washStep = 0;
+    for (const b of [400, 880]) { let inner = 0, outer = 0; for (let k = 1; k <= 5; k++) { inner += lumAt(b - k, 180); outer += lumAt(b + k, 180); } const d = Math.abs(inner - outer) / 5; if (d > washStep) washStep = d; }
+    washStep = +washStep.toFixed(1);
     let fgPeak = 0;
     const peakBox = (x0, y0, x1, y1, step) => {
       for (let y = Math.max(0, y0); y <= Math.min(799, y1); y += step) {
@@ -278,8 +244,7 @@ async function pixelTelemetry(shotName) {
     for (const e of G.enemies) peakBox(e.x - e.r, e.y - e.r, e.x + e.r, e.y + e.r, 4);
     peakBox(G.player.x - 18, G.player.y - 18, G.player.x + 18, G.player.y + 18, 4);
     peakBox(0, 0, 1279, 71, 8);
-    // 5x downscale HUD check: draw the frame at 256x160 and measure the
-    // luminance range inside each HUD well (digits vs well backing).
+    // 5x downscale HUD check: draw the frame at 256
     const small = document.createElement('canvas');
     small.width = 256;
     small.height = 160;
@@ -299,23 +264,18 @@ async function pixelTelemetry(shotName) {
       }
       return Math.round(mx - mn);
     };
-    // Rev 15: GAME OVER badge overflow — gold badge-text pixels right of
-    // the pill's right border (x>700) in the pill band (y 228-244) must be
-    // 0. Gold test (R>240, G>180, B<130) matches the #ffd166 badge text
-    // but not the #d89b2b brass border; the band sits above the card's
-    // inner brass border (y 246), so only overflowing text can count.
+    // Rev 15: GAME OVER badge overflow — gold badge
     let badgeOverflow = null;
     if (name === 'gameover') {
       badgeOverflow = 0;
-      for (let y = 228; y <= 244; y++) {
+      for (let y = 214; y <= 234; y++) {
         for (let x = 701; x <= 760; x++) {
           const k = (y * canvas.width + x) * 4;
           if (img[k] > 240 && img[k + 1] > 180 && img[k + 2] < 130) badgeOverflow++;
         }
       }
     }
-    // Rev 16: Shot 03 mortar numerals — both rings must render live with crisp
-    // white countdown numerals at their centres (fuse-locked at 0.4 / 0.2).
+    // Rev 16: Shot 03 mortar numerals — both rings 
     let mortarNumerals = null;
     if (name === 'warden') {
       mortarNumerals = [];
@@ -342,7 +302,7 @@ async function pixelTelemetry(shotName) {
         lives: regionRange(228, 2, 22, 7),
       },
     };
-    return { shot: name, boxes: boxes.length, overlaps, whiteout, contrast, backfeedOrb, badgeOverflow, mortarNumerals };
+    return { shot: name, boxes: boxes.length, overlaps, whiteout, contrast, backfeedOrb, badgeOverflow, mortarNumerals, washStep, shear: G.shearFx ? { x1: G.shearFx.x1, y1: G.shearFx.y1, x2: G.shearFx.x2, y2: G.shearFx.y2 } : null, dying: G.enemies.filter((e) => e.dying).map((e) => ({ x: e.x, y: e.y, r: e.r })) };
   }, shotName);
 }
 
@@ -360,10 +320,7 @@ async function shoot(name) {
 const results = { base, shots: [], telemetry: {} };
 const t0 = Date.now();
 
-// --- Shot 01: cover — Wave 03, shear fires on frame 2 ----------------------
-// Navigate with ?shot=cover; the staged shear detonates on frame 2 and the
-// game freezes that snap frame, so the screenshot catches the corridor +
-// dying enemies at full brightness regardless of capture latency.
+// --- Shot 01: cover — Wave 03, shear fires on 
 await page.goto(`${base}/?shot=cover&seed=7`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__ARCLATCH__, null, { timeout: 15000 });
 await page.waitForFunction(() => window.__ARCLATCH__.frozen, null, { timeout: 10000 });
@@ -379,9 +336,7 @@ await sleep(50);
   }
 }
 
-// --- Shot 02: tether-setup — Wave 02, Pin #1 + aim line --------------------
-// Move the real mouse to the staged Pin #2 aim target so the dashed aim-line
-// and brass reticle render across the beetle pack.
+// --- Shot 02: tether-setup — Wave 02, Pin #1 +
 await page.goto(`${base}/?shot=tether&seed=7`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__ARCLATCH__, null, { timeout: 15000 });
 {
@@ -398,9 +353,7 @@ await page.waitForFunction(() => window.__ARCLATCH__, null, { timeout: 15000 });
   }
 }
 
-// --- Shot 03: warden-overload — Wave 05, x10 OVERLOAD ----------------------
-// Move the real mouse to the Warden so LATCH-01's nose points at it (the
-// rig faces the mouse); the staged wire then threads the rear core.
+// --- Shot 03: warden-overload — Wave 05, x10 O
 await page.goto(`${base}/?shot=warden&seed=7`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__ARCLATCH__, null, { timeout: 15000 });
 await page.mouse.move(860, 380);
@@ -416,7 +369,6 @@ await sleep(400);
   }
 }
 
-// --- Shot 04: gameover — Wave 06, GAME OVER card ---------------------------
 await page.goto(`${base}/?shot=gameover&seed=7`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__ARCLATCH__, null, { timeout: 15000 });
 await sleep(300);
@@ -431,7 +383,6 @@ await sleep(300);
   }
 }
 
-// --- Contact-sheet preview (judge layout: 768x480 cover + 3x 256x160 row) --
 execFileSync('python3', [
   join(here, 'contact.py'),
   join(outDir, '01-cover.png'),
@@ -441,7 +392,6 @@ execFileSync('python3', [
   join(labDir, 'contact-sheet-preview.jpg'),
 ], { stdio: 'pipe' });
 
-// Pixel & layout telemetry for the gate script (overlap + whiteout + sizes).
 writeFileSync(join(labDir, 'pixel-telemetry.json'), JSON.stringify({ shots: results.telemetry }, null, 2));
 
 results.elapsedMs = Date.now() - t0;

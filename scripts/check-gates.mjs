@@ -1,27 +1,4 @@
 // ARCLATCH — scripts/check-gates.mjs
-// Mirrors the 5 harness gates + the dossier text cap + parity + the
-// contact-sheet preview, all verified empirically from the built out/ dir.
-// Run AFTER: node scripts/capture.mjs && mkdir -p out &&
-// MAKEFUN_OUTPUT_DIR=out node main.ts
-//
-// Gates:
-//   1. game_files      out/game/: <=993 entries, <=48 MiB total, index.html <=1 MiB
-//   2. references      no network refs anywhere in game/; every import/src/href
-//                      is a relative path inside game/ or a data: URI
-//   3. screenshots     3-4 files in out/screenshots/, each <=256 KiB, PNG or
-//                      JPEG, long side <=1280, short side >=480, first by
-//                      name is the cover
-//   4. dossier_matches a fresh rebuild of main.ts into a temp dir produces a
-//                      byte-identical dossier.json, and the dossier's images
-//                      match the screenshots on disk by name + sha256
-//   5. js_parses       every .js/.mjs in game/ and scripts/ parses
-//                      (node --check); main.ts/serve.ts parse by execution
-// Extra:
-//   dossier text cap  dossier.text <= 163,840 chars and NO "[Cut at" marker
-//   contact sheet     the judge-layout preview exists in the lab dir
-//
-// Usage: node scripts/check-gates.mjs [--out <dir>]  (default: out/)
-// Prints a JSON summary and exits 1 if any gate fails.
 
 import { readdirSync, readFileSync, statSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -59,12 +36,10 @@ function walk(dir) {
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 function pngDims(buf) {
-  // PNG: 8-byte signature, then IHDR chunk; width at 16, height at 20 (BE).
   if (buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47) return null;
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 }
 function jpegDims(buf) {
-  // JPEG: scan markers for SOF0 (0xC0) / SOF2 (0xC2); h at +5, w at +7 (BE).
   let i = 2;
   while (i + 9 < buf.length) {
     if (buf[i] !== 0xff) { i += 1; continue; }
@@ -79,7 +54,6 @@ function jpegDims(buf) {
   return null;
 }
 
-// --- Gate 1: game_files -----------------------------------------------------
 {
   if (!existsSync(gameDir)) fail('game_files', 'out/game/ missing — run main.ts first');
   else {
@@ -95,7 +69,6 @@ function jpegDims(buf) {
   }
 }
 
-// --- Gate 2: references -----------------------------------------------------
 {
   const files = existsSync(gameDir) ? walk(gameDir) : [];
   const problems = [];
@@ -106,17 +79,14 @@ function jpegDims(buf) {
     if (/src\s*=\s*["']\/\//.test(text) || /href\s*=\s*["']\/\//.test(text)) problems.push(`${rel}: protocol-relative src/href`);
     if (/\burl\(\s*["']?https?:/.test(text)) problems.push(`${rel}: url(http...)`);
     if (/@import\s+["']https?:/.test(text)) problems.push(`${rel}: @import http...`);
-    // JS import specifiers must be relative (./ or ../).
     for (const m of text.matchAll(/(?:from\s+|import\s+)["']([^"']+)["']/g)) {
       if (!m[1].startsWith('./') && !m[1].startsWith('../')) problems.push(`${rel}: non-relative import ${m[1]}`);
     }
-    // HTML src/href must be relative, a fragment, or a data: URI.
     for (const m of text.matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/g)) {
       const v = m[1];
       if (v.startsWith('#') || v.startsWith('data:') || v.startsWith('./') || v.startsWith('../') || /^[A-Za-z0-9._-]+\.[a-z]+$/i.test(v)) continue;
       problems.push(`${rel}: non-relative src/href ${v}`);
     }
-    // Every relative file ref must resolve inside game/.
     for (const m of text.matchAll(/(?:src|href)\s*=\s*["'](\.[^"']+)["']/g)) {
       const target = resolve(dirname(f), m[1].split(/[?#]/)[0]);
       if (!existsSync(target)) problems.push(`${rel}: dangling ref ${m[1]}`);
@@ -126,7 +96,6 @@ function jpegDims(buf) {
   else pass('references', { files: files.length, externalRefs: 0 });
 }
 
-// --- Gate 3: screenshots ----------------------------------------------------
 {
   const names = existsSync(shotsDir)
     ? readdirSync(shotsDir).filter((n) => !n.startsWith('.')).sort()
@@ -153,7 +122,6 @@ function jpegDims(buf) {
   else pass('screenshots', { ...detail, cover: names[0] });
 }
 
-// --- Gate 4: dossier_matches ------------------------------------------------
 {
   if (!existsSync(dossierPath)) fail('dossier_matches', 'out/dossier.json missing — run main.ts first');
   else {
@@ -197,7 +165,6 @@ function jpegDims(buf) {
   }
 }
 
-// --- Gate 5: js_parses ------------------------------------------------------
 {
   const jsFiles = [];
   if (existsSync(gameDir)) jsFiles.push(...walk(gameDir).filter((f) => /\.(js|mjs)$/.test(f)));
@@ -214,7 +181,6 @@ function jpegDims(buf) {
   else pass('js_parses', { files: jsFiles.length, note: 'main.ts/serve.ts parse by execution (main.ts ran for gate 4)' });
 }
 
-// --- Extra: dossier text cap (no truncation) --------------------------------
 {
   if (existsSync(dossierPath)) {
     const doc = JSON.parse(readFileSync(dossierPath, 'utf8'));
@@ -228,21 +194,13 @@ function jpegDims(buf) {
   }
 }
 
-// --- Extra: contact-sheet preview -------------------------------------------
 {
   const preview = join(labDir, 'contact-sheet-preview.jpg');
   if (!existsSync(preview)) fail('contact_sheet_preview', `${preview} missing — run capture.mjs`);
   else pass('contact_sheet_preview', { path: preview, bytes: statSync(preview).size });
 }
 
-// --- Extra: pixel telemetry (overlap + whiteout + contrast + PNG ceiling) -
-// capture.mjs writes lab/pixel-telemetry.json from the live canvas:
-// (a) 0 bounding-box overlaps between HUD bar, popups, pins, player,
-// plaque and live enemy/boss boxes (Rev 6 — the Rev 5 GRAZE +300 sat on
-// the Warden's shield); (b) every dying enemy's bbox under 35% saturated white
-// (R,G,B > 240); (c) figure-ground contrast (bg mean <= 32, fg peak >= 215,
-// delta >= 180, 5x downscaled HUD well range >= 50); (d) PNG byte ceiling
-// warning at > 225 KiB.
+// --- Extra: pixel telemetry (overlap + whiteou
 {
   const telePath = join(labDir, 'pixel-telemetry.json');
   if (!existsSync(telePath)) fail('pixel_telemetry', `${telePath} missing — run capture.mjs`);
@@ -258,8 +216,7 @@ function jpegDims(buf) {
         maxWhiteout = Math.max(maxWhiteout, w.ratio);
         if (w.ratio >= 0.35) problems.push(`${shot}: whiteout ${w.type} ${(w.ratio * 100).toFixed(1)}% >= 35%`);
       }
-      // Figure-ground contrast: bg deck mean <= 32, foreground peak >= 215,
-      // delta >= 180; 5x downscaled HUD wells keep >= 50 luminance range.
+      // Figure-ground contrast: bg deck mean <= 32, f
       if (!t.contrast) problems.push(`${shot}: contrast telemetry missing`);
       else {
         const c = t.contrast;
@@ -271,21 +228,21 @@ function jpegDims(buf) {
           if (range < 50) problems.push(`${shot}: downscale ${well} range ${range} < 50`);
         }
       }
-      // Backfeed orb luminance (Rev 9 — the Rev 8 orb washed out to dim
-      // ghosts): the tether shot's leading surge orb must read R>=235, G>=180.
+      // Backfeed orb luminance (Rev 9 — the Rev 8 orb
       if (shot === 'tether') {
         const o = t.backfeedOrb;
         if (!o) problems.push(`${shot}: backfeedOrb telemetry missing`);
         else if (o.maxR < 235 || o.maxG < 180) problems.push(`${shot}: backfeed orb washed out maxR ${o.maxR} maxG ${o.maxG} (need R>=235 G>=180)`);
       }
-      // Rev 15: GAME OVER badge must not overflow its gold pill (0 gold
-      // pixels right of the pill border in the gameover shot).
+      // Rev 15: GAME OVER badge must not overflow its
       if (shot === 'gameover') {
         if (t.badgeOverflow === undefined || t.badgeOverflow === null) problems.push(`${shot}: badgeOverflow telemetry missing`);
         else if (t.badgeOverflow > 0) problems.push(`${shot}: badge overflow ${t.badgeOverflow} gold px right of pill border`);
       }
-      // Rev 16: Shot 03 mortar numerals — both rings live at 0.4 / 0.2 with
-      // crisp white countdown numerals at their centres (fuse-locked).
+      // Rev 21/22: top-canopy wash must have no vertical seam (|Δlum| <= 3 at y=180)
+      if (t.washStep === undefined || t.washStep === null) problems.push(`${shot}: washStep telemetry missing`);
+      else if (t.washStep > 3) problems.push(`${shot}: wash seam step ${t.washStep} > 3 at y=180`);
+      // Rev 16: Shot 03 mortar numerals — both rings 
       if (shot === 'warden') {
         const m = t.mortarNumerals;
         if (!m) problems.push(`${shot}: mortarNumerals telemetry missing`);
@@ -310,7 +267,6 @@ function jpegDims(buf) {
   }
 }
 
-// --- lines_total (source lines across game/, for the report) -----------------
 {
   const files = existsSync(gameDir) ? walk(gameDir).filter((f) => /\.(js|mjs|html|css)$/.test(f)) : [];
   let lines = 0;
