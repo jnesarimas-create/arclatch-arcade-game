@@ -1,5 +1,5 @@
 // textures.js — baked foundry deck (seeded
-import { CONDUIT_R, CONDUITS, DECK, GRATE_XS, HATCH_GATES, PAL, SUB_BAYS } from './constants.js';
+import { CONDUIT_R, CONDUITS, DECK, GRATE_XS, HATCH_GATES, PAL } from './constants.js';
 import { mulberry32, range } from './rng.js';
 
 const TEX_SEED = 20261202;
@@ -155,34 +155,6 @@ export function buildDeckTexture() {
       c.beginPath();
       c.arc(x - 1, y - 1, 1, 0, Math.PI * 2);
       c.fill();
-    }
-  }
-
-  // Rev 17: inset trenches — 3D recessed
-  for (const b of SUB_BAYS) {
-    const { x, y, w, h } = b;
-    if (b.seal) continue;
-    c.fillStyle = '#05080e';
-    c.beginPath(); c.roundRect(x, y, w, h, 8); c.fill();
-    c.strokeStyle = 'rgba(200,210,224,0.16)'; c.lineWidth = 1.5;
-    c.beginPath(); c.roundRect(x + 1, y + 1, w - 2, h - 2, 7); c.stroke();
-    c.strokeStyle = 'rgba(0,0,0,0.5)';
-    c.beginPath(); c.moveTo(x + 8, y + h); c.lineTo(x + w - 8, y + h); c.stroke();
-    const bevel = (x0, y0, x1, y1, g0, g1) => {
-      const g = c.createLinearGradient(x0, y0, x1, y1);
-      g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = g; c.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0) || w, Math.abs(y1 - y0) || h);
-    };
-    bevel(x, y, x, y + 10, 0, 0); bevel(x, y + h - 10, x, y + h, 0, 0);
-    bevel(x, y, x + 10, y, 0, 0); bevel(x + w - 10, y, x + w, y, 0, 0);
-    for (let ly = y + 16; ly < y + h - 10; ly += 22) {
-      c.fillStyle = '#141a24'; c.fillRect(x + 12, ly, w - 24, 6);
-      c.fillStyle = 'rgba(200,210,224,0.10)'; c.fillRect(x + 12, ly, w - 24, 1);
-    }
-    for (const gx of [x + w / 3, x + (2 * w) / 3]) {
-      c.fillStyle = '#0d1119'; c.fillRect(gx - 5, y + 4, 10, h - 8);
-      c.fillStyle = 'rgba(200,210,224,0.14)'; c.fillRect(gx - 5, y + 4, 1, h - 8);
-      c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(gx + 4, y + 4, 1, h - 8);
     }
   }
 
@@ -360,26 +332,6 @@ export function buildDeckTexture() {
     c.lineTo(x1 - 2, cd.y + 6);
     c.stroke();
   }
-
-  // Rev 19: center conduit bus — trunk
-  const busGroove = (x, y, w, h) => {
-    c.fillStyle = '#0a0e16';
-    c.beginPath(); c.roundRect(x, y, w, h, 4); c.fill();
-    c.strokeStyle = 'rgba(200,210,224,0.12)'; c.lineWidth = 1;
-    c.beginPath(); c.moveTo(x + 2, y + 1); c.lineTo(x + w - 2, y + 1); c.stroke();
-    c.strokeStyle = 'rgba(0,0,0,0.45)';
-    c.beginPath(); c.moveTo(x + 2, y + h - 1); c.lineTo(x + w - 2, y + h - 1); c.stroke();
-  };
-  busGroove(260 + CONDUIT_R, 426 - 7, 1020 - CONDUIT_R - (260 + CONDUIT_R), 14);
-  // Vertical spur: same recess, bevels on
-  c.fillStyle = '#0a0e16';
-  c.beginPath(); c.roundRect(640 - 7, 426, 14, 556 - 426, 4); c.fill();
-  c.strokeStyle = 'rgba(200,210,224,0.12)'; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(640 - 6, 428); c.lineTo(640 - 6, 554); c.stroke();
-  c.strokeStyle = 'rgba(0,0,0,0.45)';
-  c.beginPath(); c.moveTo(640 + 6, 428); c.lineTo(640 + 6, 554); c.stroke();
-  c.fillStyle = '#1a2233'; c.fillRect(635, 556, 10, 4);
-  c.fillStyle = 'rgba(200,210,224,0.3)'; c.fillRect(635, 556, 10, 1);
 
   // Crisp corner industrial bay brackets
   c.save();

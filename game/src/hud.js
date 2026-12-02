@@ -77,44 +77,6 @@ export function drawHUD(ctx, G) {
   ctx.font = F(700, 20);
   ctx.fillText(formatScore(Math.max(s.hi, s.score)), 202, 54);
 
-  // Rev 14: embossed ARCLATCH badge on the
-  ctx.fillStyle = '#0a0e17';
-  ctx.strokeStyle = PAL.hudBrass;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(390, 13, 150, 32, 6);
-  ctx.fill();
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(396, 15);
-  ctx.lineTo(534, 15);
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffd166';
-  ctx.font = F(800, 15);
-  ctx.fillText('A R C L A T C H', 465, 35);
-
-  // Rev 15: BEST CHAIN well (740-890)
-  ctx.fillStyle = '#0a0e17';
-  ctx.strokeStyle = PAL.hudBrass;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(740, 13, 150, 32, 6);
-  ctx.fill();
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(746, 15);
-  ctx.lineTo(884, 15);
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffd166';
-  ctx.font = F(800, 15);
-  ctx.fillText(`BEST CHAIN ${Math.max(1, s.bestShear)}×`, 815, 35);
-
   // Top-Center: WAVE plate + Voltage pill +
   const waveText = `WAVE ${String(G.waves.wave).padStart(2, '0')}`;
   ctx.textAlign = 'center';
@@ -440,45 +402,10 @@ export function drawGameOver(ctx, G) {
   ctx.beginPath();
   ctx.roundRect(cx + 6, cy + 6, 488, 298, 8);
   ctx.stroke();
-  // Riveted brass corner brackets.
-  ctx.strokeStyle = '#d89b2b';
-  ctx.lineWidth = 3;
-  ctx.fillStyle = '#d89b2b';
-  for (const [bx, by, sx, sy] of [[cx + 16, cy + 16, 1, 1], [cx + 484, cy + 16, -1, 1], [cx + 16, cy + 294, 1, -1], [cx + 484, cy + 294, -1, -1]]) {
-    ctx.beginPath();
-    ctx.moveTo(bx + sx * 18, by); ctx.lineTo(bx, by); ctx.lineTo(bx, by + sy * 18);
-    ctx.stroke();
-    ctx.beginPath(); ctx.arc(bx, by, 2.5, 0, Math.PI * 2); ctx.fill();
-  }
-  // Illuminated dark-gold recessed FINAL
-  ctx.fillStyle = '#05070c';
-  ctx.strokeStyle = 'rgba(216,155,43,0.6)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.roundRect(cx + 60, cy + 88, 380, 76, 8);
-  ctx.fill();
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,210,62,0.25)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(cx + 66, cy + 90); ctx.lineTo(cx + 434, cy + 90);
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(cx + 66, cy + 89, 368, 1);
-  ctx.fillStyle = 'rgba(255,209,102,0.22)'; ctx.fillRect(cx + 66, cy + 162, 368, 1);
-  ctx.fillStyle = '#0a0e17';
-  ctx.strokeStyle = PAL.hudBrass;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(540, cy - 14, 160, 22, 6);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#ffd166';
-  ctx.font = F(800, 14);
+  // Rev 26: metallic title + drop-offset (Rev 31: textAlign restored — the
+  // deleted ARCLATCH pill used to set it; without this the card text draws
+  // left-aligned from x=620 and the PLAY AGAIN label spills off the button)
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('A R C L A T C H', 620, cy - 3);
-  ctx.textBaseline = 'alphabetic';
-  // Rev 26: metallic title + drop-offset
   const tg=ctx.createLinearGradient(0,cy+28,0,cy+66);tg.addColorStop(0,'#ff6b5c');tg.addColorStop(1,'#e02b2b');ctx.fillStyle='#070a12';ctx.font=F(700,48);ctx.fillText('GAME OVER',621.5,cy+65.5);ctx.fillStyle=tg;ctx.fillText('GAME OVER',620,cy+64);
   ctx.fillStyle = PAL.dim;
   ctx.font = F(700, 15);
@@ -486,35 +413,15 @@ export function drawGameOver(ctx, G) {
   ctx.fillStyle = '#ffd23e';
   ctx.font = F(700, 54);
   ctx.fillText(formatScore(s.score), 620, cy + 154);
-  // Rev 18: NEW RECORD / RANK A+ ribbon
-  if (s.score >= s.hi) {
-    ctx.fillStyle = '#d89b2b';
-    ctx.strokeStyle = '#3a2c00';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(620 - 140, cy + 172, 280, 18, 9);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#0b0e14';
-    ctx.font = F(800, 12);
-    ctx.fillText('★  NEW RECORD  •  RANK A+  ★', 620, cy + 185);
-  }
-  // Run stats row, with brass separator
+  // Run stats row (Rev 31: flanking brass separator removed)
   ctx.fillStyle = '#f4f7fb';
   ctx.font = F(700, 18);
   const statText = `WAVE ${String(G.waves.wave).padStart(2, '0')}  •  BEST SHEAR ${s.bestShear}×  •  PEAK ×${s.peakMult}`;
-  const sw = ctx.measureText(statText).width;
-  ctx.strokeStyle = 'rgba(216,155,43,0.7)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(620 - sw / 2 - 54, cy + 206); ctx.lineTo(620 - sw / 2 - 14, cy + 206);
-  ctx.moveTo(620 + sw / 2 + 14, cy + 206); ctx.lineTo(620 + sw / 2 + 54, cy + 206);
-  ctx.stroke();
-  ctx.fillText(statText, 620, cy + 212);
+  ctx.fillText(statText, 620, cy + 198); // Rev 32: lifted 14 px — closes the 58 px gap left by the removed ribbon
   ctx.fillStyle = '#ff9eb0';
   ctx.font = F(700, 17);
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 3;
-  ctx.fillText(`DESTROYED BY: ${G.deathReason || 'FOUNDRY HAZARD'}`, 620, cy + 242);
+  ctx.fillText(`DESTROYED BY: ${G.deathReason || 'FOUNDRY HAZARD'}`, 620, cy + 232); // Rev 32: lifted 10 px
   ctx.restore();
   // Restart prompt: amber-gold button,
   const btnA = 0.97 + 0.03 * Math.sin(G.t * 4);

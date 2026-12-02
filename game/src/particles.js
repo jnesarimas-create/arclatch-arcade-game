@@ -111,24 +111,24 @@ export function createParticles(rng) {
       for (const p of this.popups) {
         const a = Math.min(1, p.life * 1.4);
         ctx.globalAlpha = a;
-        ctx.font = 'italic 800 22px "Trebuchet MS", Verdana, sans-serif';
+        ctx.font = 'italic 800 26px "Trebuchet MS", Verdana, sans-serif'; // Rev 32: 22 -> 26 px hero punch
         const w = ctx.measureText(p.text).width;
         if (p.text.includes('SHEAR')) {
           ctx.save();
           ctx.globalAlpha = a * 0.85;
           const ug = ctx.createLinearGradient(p.x - w / 2 - 24, 0, p.x + w / 2 + 24, 0); ug.addColorStop(0, 'rgba(6,9,16,0)'); ug.addColorStop(0.14, 'rgba(6,9,16,0.78)'); ug.addColorStop(0.86, 'rgba(6,9,16,0.78)'); ug.addColorStop(1, 'rgba(6,9,16,0)'); ctx.fillStyle = ug;
           ctx.beginPath();
-          ctx.roundRect(p.x - w / 2 - 24, p.y - 13, w + 48, 38, 10);
+          ctx.roundRect(p.x - w / 2 - 24, p.y - 15, w + 48, 44, 10);
           ctx.fill();
           ctx.globalAlpha = a * 0.95;
           ctx.fillStyle = '#ffd166';
           ctx.beginPath();
-          ctx.moveTo(p.x - w / 2 - 20, p.y + 19);
-          ctx.lineTo(p.x - w / 2 + 8, p.y + 14);
-          ctx.lineTo(p.x + w / 2 - 8, p.y + 14);
-          ctx.lineTo(p.x + w / 2 + 20, p.y + 19);
-          ctx.lineTo(p.x + w / 2 - 8, p.y + 24);
-          ctx.lineTo(p.x - w / 2 + 8, p.y + 24);
+          ctx.moveTo(p.x - w / 2 - 20, p.y + 22);
+          ctx.lineTo(p.x - w / 2 + 8, p.y + 17);
+          ctx.lineTo(p.x + w / 2 - 8, p.y + 17);
+          ctx.lineTo(p.x + w / 2 + 20, p.y + 22);
+          ctx.lineTo(p.x + w / 2 - 8, p.y + 28);
+          ctx.lineTo(p.x - w / 2 + 8, p.y + 28);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
@@ -136,7 +136,7 @@ export function createParticles(rng) {
         ctx.lineWidth = 4;
         ctx.strokeStyle = '#070a12';
         ctx.strokeText(p.text, p.x, p.y);
-        const g = ctx.createLinearGradient(0, p.y - 12, 0, p.y + 10);
+        const g = ctx.createLinearGradient(0, p.y - 14, 0, p.y + 12);
         g.addColorStop(0, '#ffffff');
         g.addColorStop(0.55, p.color);
         g.addColorStop(1, p.color);

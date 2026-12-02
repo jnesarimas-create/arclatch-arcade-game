@@ -1,5 +1,5 @@
 // renderer.js — foundry deck, sprites, VFX.
-import { CONDUITS, CONDUIT_R, DECK, ENEMIES, GRAZE_HALO, GRATE_XS, HATCH_GATES, PAL, SUB_BAYS } from './constants.js';
+import { CONDUITS, CONDUIT_R, DECK, ENEMIES, GRAZE_HALO, GRATE_XS, HATCH_GATES, PAL } from './constants.js';
 
 // Shared canvas font shorthand (Rev 13).
 const F = (w, s) => `${w} ${s}px "Trebuchet MS", Verdana, sans-serif`;
@@ -73,49 +73,9 @@ function drawVentWash(ctx, G) {
       ctx.fillRect(gx - 120, gy - 120, 240, 240);
     }
   }
-  if (wave === 2 || wave === 3 || wave >= 5) { ctx.save(); ctx.translate(640, 100); ctx.scale(460, 210); const fg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); fg.addColorStop(0, `rgba(${waveGlow(G)},${wave === 6 ? 0.11 : 0.09})`); fg.addColorStop(1, `rgba(${waveGlow(G)},0)`); ctx.fillStyle = fg; ctx.fillRect(-1, -1, 2, 2); ctx.restore(); }
   ctx.restore();
 }
 
-function drawFloorSeal(ctx) {
-  const b = SUB_BAYS.find((s) => s.seal);
-  if (!b) return;
-  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = b.w / 2;
-  ctx.save();
-  ctx.fillStyle = '#05080e';
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(200,210,224,0.22)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(190,208,236,0.5)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(cx, cy, r - 1, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
-  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(cx, cy, r - 8, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle='rgba(143,176,216,0.28)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,r-8,Math.PI*1.1,Math.PI*1.9);ctx.stroke();
-  ctx.strokeStyle = '#3a4358'; ctx.lineWidth = 2;
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * (r - 16), cy + Math.sin(a) * (r - 16));
-    ctx.lineTo(cx + Math.cos(a) * (r - 9), cy + Math.sin(a) * (r - 9));
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawBayStencil(ctx, G) {
-  const b = SUB_BAYS.find((s) => s.seal);
-  const cx = b ? b.x + b.w / 2 : 640, cy = b ? b.y + b.h / 2 : 600;
-  ctx.save();
-  ctx.font = F(700, 15);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(0,0,0,0.65)';
-  ctx.fillText(`BAY ${String(G.waves.wave).padStart(2, '0')}`, cx, cy + 1);
-  ctx.globalAlpha = 0.95;
-  ctx.fillStyle = '#6f8bb2';
-  ctx.fillText(`BAY ${String(G.waves.wave).padStart(2, '0')}`, cx, cy);
-  ctx.restore();
-}
 
 // Indicator pips on the power-bus channels
 function drawBusPips(ctx, G) {
@@ -127,13 +87,6 @@ function drawBusPips(ctx, G) {
     const dir = cd.x < 640 ? -1 : 1;
     for (let k = 0; k < 3; k++) ctx.fillRect(cd.x + dir * (70 + k * 60) - 2, cd.y - 2, 4, 4);
   }
-  // Rev 19: center-trunk pips along the
-  ctx.globalAlpha = G.busLit && G.busLit.conduit === 1 ? 0.95 : 0.55;
-  for (let k = 0; k < 5; k++) ctx.fillRect(700 + k * 60 - 2, 426 - 2, 4, 4);
-  ctx.globalAlpha = 1; ctx.fillStyle = '#1c2534'; ctx.fillRect(635, 421, 10, 10);
-  ctx.fillStyle = '#55637c'; ctx.fillRect(635, 421, 10, 1);
-  ctx.fillStyle = '#0a0e16'; ctx.fillRect(635, 430, 10, 1);
-  ctx.fillStyle = `rgb(${waveGlow(G)})`; ctx.fillRect(639, 425, 3, 3);
   ctx.restore();
 }
 
@@ -218,36 +171,6 @@ function waveGlow(G) {
   return w === 2 ? '78,242,255' : w === 3 ? '255,176,46' : w >= 5 ? '255,90,40' : '255,176,46';
 }
 
-// Rev 16: luminous wave-colored sub-floor
-function drawSubFloorGlow(ctx, G) {
-  const rgb = waveGlow(G);
-  const hot = G.waves.wave >= 6 ? 1.75 : rgb === '255,90,40' ? 1.4 : 1;
-  ctx.save();
-  for (const b of SUB_BAYS) {
-    if (b.seal) continue;
-    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    const r = Math.hypot(b.w, b.h) / 2;
-    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
-    g.addColorStop(0, `rgba(${rgb},${(0.30 * hot).toFixed(3)})`);
-    g.addColorStop(0.6, `rgba(${rgb},${(0.13 * hot).toFixed(3)})`);
-    g.addColorStop(1, `rgba(${rgb},0)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(b.x, b.y, b.w, b.h);
-    // Rev 17: glowing core strips in 3
-    const g1 = b.x + b.w / 3, g2 = b.x + (2 * b.w) / 3;
-    const segs = [[b.x + 12, g1 - 5], [g1 + 5, g2 - 5], [g2 + 5, b.x + b.w - 12]];
-    for (let ly = b.y + 16; ly < b.y + b.h - 10; ly += 22) {
-      const cent = 1 - 0.45 * Math.abs(ly + 14 - cy) / (b.h / 2);
-      for (const [sx0, sx1] of segs) {
-        ctx.fillStyle = `rgba(${rgb},${(0.30 * cent * hot).toFixed(3)})`;
-        ctx.fillRect(sx0, ly + 8, sx1 - sx0, 12);
-        ctx.fillStyle = `rgba(${rgb},${(0.55 * cent * hot).toFixed(3)})`;
-        ctx.fillRect(sx0, ly + 13, sx1 - sx0, 2);
-      }
-    }
-  }
-  ctx.restore();
-}
 
 // Rev 14: additive light pools — shear
 function drawLightPools(ctx, G) {
@@ -288,8 +211,6 @@ function drawEmbers(ctx, G) {
 export function drawDeck(ctx, G) {
   // Deck, sub-floor glow, cones, vents,
   ctx.drawImage(G.deckTex, 0, 0);
-  drawFloorSeal(ctx);
-  drawSubFloorGlow(ctx, G);
   drawHatchCones(ctx, G);
   drawVents(ctx, G);
   drawBusPips(ctx, G);
@@ -297,7 +218,6 @@ export function drawDeck(ctx, G) {
   drawBossHeat(ctx, G);
   drawLightPools(ctx, G);
   drawVentWash(ctx, G);
-  drawBayStencil(ctx, G);
   drawWaveGlow(ctx, G);
   drawEmbers(ctx, G);
   drawHatchDoors(ctx, G);
@@ -1037,27 +957,24 @@ export function drawWire(ctx, G) {
     const len = Math.hypot(dx, dy) || 1;
     const nx = -dy / len;
     const ny = dx / len;
-    // Rev 18: elliptical stretched radial
+    // Centered additive floor glow ON the beam line ('lighter', zero offset).
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const mx = (a.x1 + a.x2) / 2, my = (a.y1 + a.y2) / 2;
-    ctx.translate(mx, my);
-    ctx.rotate(Math.atan2(dy, dx));
-    ctx.scale(len / 2 + 85, 78);
-    const wg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    wg.addColorStop(0, `rgba(78,242,255,${alpha * 0.25})`);
-    wg.addColorStop(0.7, `rgba(78,242,255,${alpha * 0.08})`);
-    wg.addColorStop(1, 'rgba(78,242,255,0)');
-    ctx.fillStyle = wg;
-    ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
-    for (const p of a.pins) {
-      const hg = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 55);
-      hg.addColorStop(0, `rgba(78,242,255,${alpha * 0.18})`);
-      hg.addColorStop(1, 'rgba(78,242,255,0)');
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = hg;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 55, 0, Math.PI * 2); ctx.fill();
-    }
+    ctx.globalAlpha = alpha * 0.16;
+    ctx.strokeStyle = PAL.wire;
+    ctx.lineWidth = 64;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(a.x1, a.y1);
+    ctx.lineTo(a.x2, a.y2);
+    ctx.stroke();
+    ctx.globalAlpha = alpha * 0.22;
+    ctx.strokeStyle = '#bff6ff';
+    ctx.lineWidth = 34;
+    ctx.beginPath();
+    ctx.moveTo(a.x1, a.y1);
+    ctx.lineTo(a.x2, a.y2);
+    ctx.stroke();
     ctx.restore();
     ctx.globalAlpha = alpha * 0.38;
     ctx.strokeStyle = PAL.wire;
@@ -1076,7 +993,7 @@ export function drawWire(ctx, G) {
     ctx.stroke();
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 10;
+    ctx.lineWidth = 12; // Rev 32: core 10 -> 12 px hero punch
     ctx.beginPath();
     ctx.moveTo(a.x1, a.y1);
     ctx.lineTo(a.x2, a.y2);
@@ -1090,25 +1007,6 @@ export function drawWire(ctx, G) {
       const side = frng() < 0.5 ? -1 : 1;
       const reach = 12 + frng() * 12;
       drawLightningBolt(ctx, bx, by, bx + nx * side * reach, by + ny * side * reach, frng, '#eafcff', 1.5, 5);
-    }
-    for (let i = 0; i < 16; i++) {
-      const srng = mulberry32(((a.x1 * 7 + a.y1 * 13 + i * 7919) >>> 0));
-      const t0 = i < 8 ? 0.08 + i * 0.05 : 0.62 + (i - 8) * 0.05;
-      const ax = a.x1 + dx * t0, ay = a.y1 + dy * t0;
-      let ex = ax, ey = ay, best = 1e9;
-      for (const e of G.enemies) { if (!e.dying) continue; const d = Math.hypot(ax - e.x, ay - e.y); if (d < best) { best = d; ex = e.x; ey = e.y; } }
-      const ra = Math.atan2(ay - ey, ax - ex) + (srng() - 0.5) * 1.1, rr = 45 + srng() * 90;
-      const sx = ex + Math.cos(ra) * rr, sy = ey + Math.sin(ra) * rr;
-      const da = ra;
-      const len = 10 + srng() * 12, px = Math.cos(da), py = Math.sin(da);
-      const scol = i % 2 === 0 ? '#bff6ff' : '#ffd166';
-      ctx.save(); ctx.globalAlpha = alpha * 0.95; SH(ctx, scol, 6); ctx.fillStyle = scol;
-      ctx.beginPath();
-      ctx.moveTo(sx - py * 2.0, sy + px * 2.0);
-      ctx.lineTo(sx + px * len - py * 0.4, sy + py * len + px * 0.4);
-      ctx.lineTo(sx + px * len + py * 0.4, sy + py * len - px * 0.4);
-      ctx.lineTo(sx + py * 2.0, sy - px * 2.0);
-      ctx.closePath(); ctx.fill(); ctx.restore();
     }
     drawLightningBolt(ctx, a.x1, a.y1, a.x2, a.y2, mulberry32(424242), '#4ef2ff', 3, 6);
     for (const e of G.enemies) {
@@ -1346,11 +1244,11 @@ function drawBeetle(ctx, e) {
   ctx.translate(e.x, e.y);
   ctx.rotate(e.angle);
   ctx.scale(1.3, 1.3);
-  // Angular scarab hull: flat gunmetal
+  // Angular scarab hull: incandescent vermilion (Rev 31)
   const grad = ctx.createLinearGradient(0, -15, 0, 15);
-  grad.addColorStop(0, '#4a5468');
-  grad.addColorStop(0.5, '#232a38');
-  grad.addColorStop(1, '#12151d');
+  grad.addColorStop(0, '#ff8533');
+  grad.addColorStop(0.5, '#ff4828');
+  grad.addColorStop(1, '#b32415');
   outline(ctx, 3);
   ctx.fillStyle = grad;
   ctx.beginPath();
@@ -1397,15 +1295,15 @@ function drawBeetle(ctx, e) {
   ctx.arc(26, 10, 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  // Glowing incandescent furnace core slit
+  // Glowing incandescent furnace core slit (Rev 31: bright #fff0b3)
   ctx.save();
   SH(ctx, '#ff7a1a', 8);
-  ctx.fillStyle = '#ff7a1a';
+  ctx.fillStyle = '#fff0b3';
   ctx.beginPath();
   ctx.roundRect(-8, -2.5, 20, 5, 2.5);
   ctx.fill();
   ctx.shadowBlur = 0;
-  ctx.fillStyle = '#ffd166';
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(-6, -1, 16, 2);
   ctx.restore();
   // Twin glowing amber-white optical slits
@@ -1934,6 +1832,15 @@ function drawWarden(ctx, e) {
   ctx.font = F(800, 13);
   ctx.textAlign = 'center';
   ctx.fillText('FURNACE WARDEN', e.x, by - 9);
+  // Rev 32: reactor impact ring — crisp shockwave centered on the rear core
+  // (core sits 20.8 local px behind center at 1.8x scale = 37.44 world px)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,176,46,0.38)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(e.x - Math.cos(e.angle) * 37.44, e.y - Math.sin(e.angle) * 37.44, 74, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
   ctx.restore();
 }
 
