@@ -278,13 +278,33 @@ function jpegDims(buf) {
         if (!o) problems.push(`${shot}: backfeedOrb telemetry missing`);
         else if (o.maxR < 235 || o.maxG < 180) problems.push(`${shot}: backfeed orb washed out maxR ${o.maxR} maxG ${o.maxG} (need R>=235 G>=180)`);
       }
+      // Rev 15: GAME OVER badge must not overflow its gold pill (0 gold
+      // pixels right of the pill border in the gameover shot).
+      if (shot === 'gameover') {
+        if (t.badgeOverflow === undefined || t.badgeOverflow === null) problems.push(`${shot}: badgeOverflow telemetry missing`);
+        else if (t.badgeOverflow > 0) problems.push(`${shot}: badge overflow ${t.badgeOverflow} gold px right of pill border`);
+      }
+      // Rev 16: Shot 03 mortar numerals — both rings live at 0.4 / 0.2 with
+      // crisp white countdown numerals at their centres (fuse-locked).
+      if (shot === 'warden') {
+        const m = t.mortarNumerals;
+        if (!m) problems.push(`${shot}: mortarNumerals telemetry missing`);
+        else if (m.length !== 2) problems.push(`${shot}: expected 2 mortar rings, found ${m.length}`);
+        else {
+          const want = [0.4, 0.2];
+          m.forEach((r, i) => {
+            if (Math.abs(r.left - want[i]) > 0.06) problems.push(`${shot}: mortar ring ${i} fuse left ${r.left}, want ${want[i]}`);
+            if (r.whitePx < 30) problems.push(`${shot}: mortar ring ${i} numeral white px ${r.whitePx} < 30`);
+          });
+        }
+      }
     }
     const shots = existsSync(shotsDir) ? readdirSync(shotsDir).filter((n) => !n.startsWith('.')) : [];
     for (const name of shots) {
       const bytes = statSync(join(shotsDir, name)).size;
       if (bytes > 225 * 1024) warnings.push(`${name} is ${bytes} bytes, over the 225 KiB warning line`);
     }
-    const detail = { shots: Object.keys(tele.shots), maxWhiteout, contrast, warnings };
+    const detail = { shots: Object.keys(tele.shots), maxWhiteout, contrast, mortarNumerals: tele.shots.warden?.mortarNumerals ?? null, warnings };
     if (problems.length > 0) fail('pixel_telemetry', { ...detail, problems });
     else pass('pixel_telemetry', detail);
   }

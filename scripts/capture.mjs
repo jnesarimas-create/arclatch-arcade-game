@@ -123,10 +123,10 @@ async function pixelTelemetry(shotName) {
     const ctx = canvas.getContext('2d');
     const boxes = [];
     boxes.push({ label: 'hud', x: 0, y: 0, w: 1280, h: 72 });
-    ctx.font = '700 20px Trebuchet MS, Verdana, sans-serif';
+    ctx.font = 'italic 800 22px "Trebuchet MS", Verdana, sans-serif';
     for (const p of G.particles.popups) {
       const w = ctx.measureText(p.text).width;
-      boxes.push({ label: `popup:${p.text}`, x: p.x - w / 2, y: p.y - 11, w, h: 22 });
+      boxes.push({ label: `popup:${p.text}`, x: p.x - w / 2, y: p.y - 12, w, h: 24 });
     }
     G.wire.pins.forEach((pin, i) => {
       boxes.push({ label: `pin${i + 1}`, x: pin.x - 24, y: pin.y - 24, w: 48, h: 48 });
@@ -143,11 +143,11 @@ async function pixelTelemetry(shotName) {
     // enemy or shield again; the Rev 5 GRAZE +300 sat on the Warden's
     // shield). Dying enemies are excluded on purpose: their +score kill
     // popups spawn on them by design, and the whiteout check below already
-    // covers their visual extent. The Warden box (half 60) covers its
-    // shield ring (52.5 px) + margin.
+    // covers their visual extent. The Warden box (half 90) covers its
+    // Rev 14 shield ring (75.6 px) + margin.
     for (const e of G.enemies) {
       if (e.dying) continue;
-      const r = e.type === 'warden' ? 60 : e.r * 1.3 + 8;
+      const r = e.type === 'warden' ? 90 : e.r * 1.3 + 8;
       boxes.push({ label: `enemy:${e.type}`, x: e.x - r, y: e.y - r, w: r * 2, h: r * 2 });
     }
     // Sheared-enemy VFX radii (Rev 7 — the TRIPLE SHEAR callout sat on
@@ -299,6 +299,39 @@ async function pixelTelemetry(shotName) {
       }
       return Math.round(mx - mn);
     };
+    // Rev 15: GAME OVER badge overflow — gold badge-text pixels right of
+    // the pill's right border (x>700) in the pill band (y 228-244) must be
+    // 0. Gold test (R>240, G>180, B<130) matches the #ffd166 badge text
+    // but not the #d89b2b brass border; the band sits above the card's
+    // inner brass border (y 246), so only overflowing text can count.
+    let badgeOverflow = null;
+    if (name === 'gameover') {
+      badgeOverflow = 0;
+      for (let y = 228; y <= 244; y++) {
+        for (let x = 701; x <= 760; x++) {
+          const k = (y * canvas.width + x) * 4;
+          if (img[k] > 240 && img[k + 1] > 180 && img[k + 2] < 130) badgeOverflow++;
+        }
+      }
+    }
+    // Rev 16: Shot 03 mortar numerals — both rings must render live with crisp
+    // white countdown numerals at their centres (fuse-locked at 0.4 / 0.2).
+    let mortarNumerals = null;
+    if (name === 'warden') {
+      mortarNumerals = [];
+      for (const r of G.rings) {
+        let whitePx = 0;
+        for (let y = Math.round(r.y) - 15; y <= Math.round(r.y) + 15; y++) {
+          for (let x = Math.round(r.x) - 15; x <= Math.round(r.x) + 15; x++) {
+            if (x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) continue;
+            const k = (y * canvas.width + x) * 4;
+            if (img[k] > 240 && img[k + 1] > 240 && img[k + 2] > 240) whitePx++;
+          }
+        }
+        mortarNumerals.push({ x: r.x, y: r.y, left: +(r.fuse - r.t).toFixed(2), whitePx });
+      }
+      mortarNumerals.sort((a, b) => a.x - b.x);
+    }
     const contrast = {
       bgMean: +bgMean.toFixed(1),
       fgPeak: Math.round(fgPeak),
@@ -309,7 +342,7 @@ async function pixelTelemetry(shotName) {
         lives: regionRange(228, 2, 22, 7),
       },
     };
-    return { shot: name, boxes: boxes.length, overlaps, whiteout, contrast, backfeedOrb };
+    return { shot: name, boxes: boxes.length, overlaps, whiteout, contrast, backfeedOrb, badgeOverflow, mortarNumerals };
   }, shotName);
 }
 
