@@ -1,4 +1,3 @@
-// audio.js — procedural Web Audio synth, no audio files; lazy on first gesture.
 export function createAudio() {
   const audio = {
     ctx: null,
@@ -11,7 +10,6 @@ export function createAudio() {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         this.ctx = new AC();
-        // Low voltage hum bed (very quiet) while playing.
         this.humOsc = this.ctx.createOscillator();
         this.humOsc.type = 'sawtooth';
         this.humOsc.frequency.value = 55;

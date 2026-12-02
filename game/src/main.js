@@ -1,4 +1,3 @@
-// main.js — fixed 60 Hz loop, state machine, instant reset; ?shot= staging for capture.
 import { mulberry32 } from './rng.js';
 import { attachInput, createInput, endFrame, pressed } from './input.js';
 import { createPlayer, damagePlayer, updatePlayer } from './player.js';
@@ -41,19 +40,17 @@ const G = {
   hitstopT: 0,
   shearFx: null,
   shearPending: false,
-  freezeAfterShear: false, // staged cover: freeze the frame right after the snap
-  frozen: false, // capture freeze — update() halts, render() keeps drawing
+  freezeAfterShear: false,
+  frozen: false,
   aimTarget: null,
-  scars: [], // cooling plasma scorch scars left by shears
+  scars: [],
   deathReason: '',
-  hatchFlash: {}, // gateIdx -> remaining open time after a spawn (0.75 s)
-  hatchOpen: [], // staged open hatch doors (capture only)
-  conduitHot: [0, 0], // Overcharge Conduit arc glow timers
-  busLit: null, // staged Conduit power-bus energy (capture only, Rev 12)
+  hatchFlash: {},
+  hatchOpen: [],
+  conduitHot: [0, 0],
+  busLit: null,
 };
-// The machined foundry deck is baked once at startup (textures.js).
 G.deckTex = buildDeckTexture();
-// Player damage entry point used by wire/enemies (kept on G for module access).
 G.playerDamage = (reason) => damagePlayer(G, reason);
 
 attachInput(G.input, canvas, () => G.audio.init());
@@ -88,19 +85,18 @@ function resetRun() {
 }
 
 function update(dt) {
-  if (G.frozen) return; // staged cover freeze: the snap frame holds for the screenshot
+  if (G.frozen) return;
   G.t += dt;
   G.frame += 1;
   if (G.hitstopT > 0) {
     G.hitstopT -= dt;
-    return; // freeze the world for 45 ms on a shear
+    return;
   }
   if (G.shearFx && G.shearFx.t > 0) G.shearFx.t -= dt;
   G.particles.update(dt);
   updateScars(G, dt);
 
   if (G.state === 'attract') {
-    // Attract mode: idle enemies drift for the backdrop; any input starts.
     if (G.input.anyKey || G.input.mouseClicked) {
       resetRun();
     }
@@ -131,7 +127,6 @@ function update(dt) {
   updateEnemies(G, dt);
   updateHazards(G, dt);
   updateCores(G, dt);
-  // Left-click plants a pin; Space / right-click snaps the Arc-Wire.
   if (G.input.mouseClicked) plantPin(G);
   if (pressed(G.input, 'Space') || G.input.rightClicked) detonateArcWire(G);
   // Hum bed follows the charge level.
@@ -160,7 +155,6 @@ function render() {
   else if (G.state === 'gameover') drawGameOver(ctx, G);
 }
 
-// Fixed 60 Hz loop (accumulator; 16.67 ms step).
 let last = performance.now();
 let acc = 0;
 const STEP = 1000 / 60;
@@ -176,25 +170,20 @@ function frame(now) {
     acc -= STEP;
     steps += 1;
     endFrame(G.input);
-    // Staged cover shot: the shear fires on frame 2 after staging.
     if (G.shearPending && G.frame >= 2) {
       G.shearPending = false;
       detonateArcWire(G);
-      // Freeze the snap frame so the capture catches the corridor bright.
       if (G.freezeAfterShear) G.frozen = true;
     }
   }
   render();
 }
 
-// Stage a choreographed shot (capture only) instead of the attract screen.
 if (shotParam) {
   G.state = 'play';
   stageShot(G, shotParam);
-  // The staged game-over shot is already in its final state.
   if (shotParam === 'gameover') G.state = 'gameover';
 }
 
-// Expose the live state for the capture driver (settle detection + assertions).
 window.__ARCLATCH__ = G;
 requestAnimationFrame(frame);

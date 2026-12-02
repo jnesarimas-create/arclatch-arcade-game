@@ -1,4 +1,4 @@
-// wire.js — Anchor Pins, tension wire, voltage
+// wire.js — Anchor Pins, tension wire,
 import { CHARGE_MAX, CONDUITS, CONDUIT_BOOST, CONDUIT_R, ENEMIES, PIN_MAX, SHEAR_HALF, SURGE_SPEED, WIRE_MAX, WIRE_MIN } from './constants.js';
 import { clamp, dist, distToSegment } from './rng.js';
 import { voltageTier } from './constants.js';
@@ -6,11 +6,11 @@ import { shearPayout } from './scoring.js';
 
 export function createWire() {
   return {
-    pins: [], // [{x, y}] max 2
-    chargeT: 0, // 0..CHARGE_MAX while the Arc-Wire is locked
+    pins: [],
+    chargeT: 0,
     locked: false,
-    surge: null, // {t: 0..1 along wire, from cutter toward player} or null
-    surgeFrom: null, // enemy that started the surge
+    surge: null,
+    surgeFrom: null,
     aimX: 0,
     aimY: 0,
   };
@@ -77,7 +77,7 @@ export function tickWire(G, dt) {
   }
 }
 
-// Snap the Arc-Wire into a 54 px Plasma Shear
+// Snap the Arc-Wire into a 54 px Plasma
 export function detonateArcWire(G) {
   const wire = G.wire;
   if (!wire.locked || wire.pins.length < 2) return null;
@@ -88,17 +88,17 @@ export function detonateArcWire(G) {
     const d = distToSegment(e.x, e.y, a.x, a.y, b.x, b.y);
     if (d > SHEAR_HALF + e.r * 0.4) continue;
     if (e.type === 'warden') {
-      // Warden shields block the shear except
+      // Warden shields block the shear
       if (!wardenCoreExposed(G, e, a, b)) continue;
       e.hp -= 1;
       G.particles.sparks(e.x, e.y, 14, '#ffb02e');
-      if (e.hp > 0) continue; // shielded hit: damage but no kill yet
+      if (e.hp > 0) continue;
     }
-    // Dying, not instantly gone: white-flashed
+    // Dying, not instantly gone:
     e.dying = true;
     e.dieT = 0;
     kills.push(e);
-    // Spread the 18 gold sparks along the gash
+    // Spread the 18 gold sparks along the
     const bl = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const ax = (b.x - a.x) / bl, ay = (b.y - a.y) / bl;
     for (let i = 0; i < 18; i++) {
@@ -118,26 +118,26 @@ export function detonateArcWire(G) {
     G.scoring.score += 400;
     G.particles.spawnPopup(G.player.x, G.player.y - 46, 'COUNTER-SHEAR +400', '#e5ff3b');
   }
-  // Slag Cores spawn from multi-shear kills.
+  // Slag Cores spawn from multi-shear
   for (const k of kills) {
     if (kills.length >= 2) {
       G.cores.push({ x: k.x, y: k.y, vx: (G.rng() - 0.5) * 120, vy: (G.rng() - 0.5) * 120, t: 0, dead: false });
     }
   }
-  // Shear FX: 45 ms hitstop + 0.25 s ribbon;
+  // Shear FX: 45 ms hitstop + 0.25 s
   G.shearFx = { t: 0.25, x1: a.x, y1: a.y, x2: b.x, y2: b.y, pins: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }] };
-  // Leave a cooling plasma scorch scar along
+  // Leave a cooling plasma scorch scar
   G.scars.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, age: 0, maxAge: 10 });
   G.hitstopT = 0.045;
   G.particles.shake(0.18, 5);
   G.audio.snap();
-  // Clear the surge: snapping first beats the
+  // Clear the surge: snapping first beats
   wire.surge = null;
   wire.pins = [];
   wire.locked = false;
   wire.chargeT = 0;
   if (kills.length >= 2) {
-    // Float the callout 88 px above the beam
+    // Float the callout 88 px above the
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const len = Math.hypot(dx, dy) || 1;
@@ -154,7 +154,7 @@ export function detonateArcWire(G) {
 // Warden rear core: exposed when the wire
 export function wardenCoreExposed(G, warden, a, b) {
   const rearAngle = warden.angle + Math.PI;
-  // Sample points along the wire; core counts
+  // Sample points along the wire; core
   for (let i = 0; i <= 12; i++) {
     const t = i / 12;
     const x = a.x + (b.x - a.x) * t;

@@ -1,4 +1,3 @@
-// rng.js — deterministic Mulberry32 PRNG for reproducible wave seeds & captures.
 export function mulberry32(seed) {
   let a = seed >>> 0;
   return function next() {
@@ -28,7 +27,6 @@ export function dist(ax, ay, bx, by) {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-// Distance from point (px,py) to segment (x1,y1)-(x2,y2).
 export function distToSegment(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1;
   const dy = y2 - y1;

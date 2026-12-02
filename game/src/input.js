@@ -1,12 +1,11 @@
-// input.js — same-frame keyboard (WASD/arrows/Space/Shift/R/P) & mouse aim/click state.
 export function createInput() {
   return {
     keys: new Set(),
     mouseX: 640,
     mouseY: 400,
     mouseDown: false,
-    mouseClicked: false, // left-click edge, consumed once per frame
-    rightClicked: false, // right-click edge, consumed once per frame
+    mouseClicked: false,
+    rightClicked: false,
     anyKey: false,
   };
 }
@@ -47,7 +46,7 @@ export function pressed(input, ...codes) {
   return codes.some((c) => input.keys.has(c));
 }
 
-// Movement vector from WASD/arrows, normalized.
+// Movement vector from WASD/arrows,
 export function moveVector(input) {
   let x = 0;
   let y = 0;
@@ -63,7 +62,6 @@ export function moveVector(input) {
   return { x, y };
 }
 
-// Consume per-frame click edges after the update reads them.
 export function endFrame(input) {
   input.mouseClicked = false;
   input.rightClicked = false;

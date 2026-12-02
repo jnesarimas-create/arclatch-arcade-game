@@ -1,6 +1,7 @@
-// hud.js — persistent top arcade HUD + attract
+// hud.js — persistent top arcade HUD +
 import { COMBO_FUSE_MAX, HUD_H, PAL, multLabel } from './constants.js';
 import { formatScore } from './scoring.js';
+import { mulberry32 } from './rng.js';
 
 // Shared font shorthand (Rev 13): one F()
 const F = (w, s) => `${w} ${s}px "Trebuchet MS", Verdana, sans-serif`;
@@ -37,7 +38,6 @@ export function drawHUD(ctx, G) {
   ctx.fillRect(0, 0, 1280, HUD_H);
   ctx.fillStyle = PAL.hudBrass;
   ctx.fillRect(0, HUD_H - 2, 1280, 2);
-  // Bezel rivets along the top edge.
   for (let x = 14; x <= 1266; x += 160) {
     ctx.fillStyle = '#0b0e14';
     ctx.beginPath();
@@ -49,7 +49,7 @@ export function drawHUD(ctx, G) {
     ctx.fill();
   }
 
-  // Top-Left: SCORE + 36 px tabular numerals
+  // Top-Left: SCORE + 36 px tabular
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = PAL.dim;
@@ -77,7 +77,7 @@ export function drawHUD(ctx, G) {
   ctx.font = F(700, 20);
   ctx.fillText(formatScore(Math.max(s.hi, s.score)), 202, 54);
 
-  // Rev 14: embossed ARCLATCH badge on the top
+  // Rev 14: embossed ARCLATCH badge on the
   ctx.fillStyle = '#0a0e17';
   ctx.strokeStyle = PAL.hudBrass;
   ctx.lineWidth = 2;
@@ -96,7 +96,7 @@ export function drawHUD(ctx, G) {
   ctx.font = F(800, 15);
   ctx.fillText('A R C L A T C H', 465, 35);
 
-  // Rev 15: BEST CHAIN well (740-890) mirrors
+  // Rev 15: BEST CHAIN well (740-890)
   ctx.fillStyle = '#0a0e17';
   ctx.strokeStyle = PAL.hudBrass;
   ctx.lineWidth = 2;
@@ -138,7 +138,6 @@ export function drawHUD(ctx, G) {
   ctx.fillStyle = '#ffffff';
   ctx.font = F(700, 26);
   ctx.fillText(waveText, 640, 30);
-  // Voltage pill.
   const multText = multLabel(s.mult);
   const over = s.mult >= 10;
   ctx.fillStyle = over ? '#ffd23e' : '#12303a';
@@ -159,7 +158,7 @@ export function drawHUD(ctx, G) {
     }
   }
 
-  // Top-Right: LIVES diamonds + CREDITS pill,
+  // Top-Right: LIVES diamonds + CREDITS
   ctx.fillStyle = '#05070c';
   ctx.strokeStyle = '#232938';
   ctx.lineWidth = 1;
@@ -172,20 +171,20 @@ export function drawHUD(ctx, G) {
   ctx.font = F(700, 13);
   ctx.fillText('LIVES', 1116, 28);
   diamonds(ctx, 1180, 27, G.player.lives);
-  ctx.fillStyle = '#05080f';
-  ctx.strokeStyle = PAL.hudBrass;
+  ctx.fillStyle = G.player.credits ? '#05080f' : '#1a0a10';
+  ctx.strokeStyle = G.player.credits ? PAL.hudBrass : '#ff6b6b';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.roundRect(1108, 44, 144, 26, 9);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#ffd23e';
+  ctx.fillStyle = G.player.credits ? '#ffd23e' : '#ff6b6b';
   ctx.font = F(700, 18);
   ctx.textAlign = 'center';
   ctx.fillText(`CREDITS ${String(G.player.credits).padStart(2, '0')}`, 1180, 64);
   ctx.textAlign = 'left';
 
-  // Bottom steel rail: machined 24 px control
+  // Bottom steel rail: machined 24 px
   const stripGrad = ctx.createLinearGradient(0, 776, 0, 800);
   stripGrad.addColorStop(0, '#1a2030');
   stripGrad.addColorStop(1, '#0d111a');
@@ -211,7 +210,6 @@ export function drawAttract(ctx, G) {
   ctx.fillStyle = 'rgba(13,17,26,0.72)';
   ctx.fillRect(0, HUD_H, 1280, 800 - HUD_H);
   ctx.textAlign = 'center';
-  // Title.
   ctx.fillStyle = '#4ef2ff';
   ctx.font = F(700, 84);
   ctx.lineWidth = 8;
@@ -229,7 +227,6 @@ export function drawAttract(ctx, G) {
   ctx.font = F(400, 17);
   ctx.fillText('Slice enemies on the wire. Longer wires and hotter charges pay more. Graze for +150.', 640, 452);
   ctx.fillText('WASD / Arrows to move  •  R to restart  •  P to pause', 640, 480);
-  // Blinking start prompt.
   if (Math.floor(G.t * 1.6) % 2 === 0) {
     ctx.fillStyle = '#ffffff';
     ctx.font = F(700, 24);
@@ -266,14 +263,23 @@ export function drawGameOver(ctx, G) {
   dimGrad.addColorStop(1, 'rgba(8,10,16,0.35)');
   ctx.fillStyle = dimGrad;
   ctx.fillRect(0, HUD_H, 1280, 800 - HUD_H);
-  // Warm blast bounce glow on the steel tile
-  const bg2 = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, 85);
-  bg2.addColorStop(0, 'rgba(255,122,26,0.16)');
+  // Warm blast bounce glow on the steel
+  const bg2 = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, 120);
+  bg2.addColorStop(0, 'rgba(255,122,26,0.28)');
   bg2.addColorStop(1, 'rgba(255,122,26,0)');
   ctx.fillStyle = bg2;
   ctx.beginPath();
-  ctx.arc(p.x, p.y, 85, 0, Math.PI * 2);
+  ctx.arc(p.x, p.y, 120, 0, Math.PI * 2);
   ctx.fill();
+  const erng = mulberry32(0xe618);
+  for (let i = 0; i < 18; i++) {
+    const ex = 60 + erng() * 1160, ey = 110 + erng() * 640;
+    if (ex > 362 && ex < 878 && ey > 230 && ey < 540) continue;
+    ctx.globalAlpha = 0.4 + erng() * 0.5;
+    ctx.fillStyle = i % 3 ? '#ffb02e' : '#ffe9b0';
+    ctx.beginPath(); ctx.arc(ex, ey, 1 + (i % 3) * 0.7, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
   // Shattered chassis at the rammer's nose
   ctx.save();
   ctx.translate(p.x, p.y);
@@ -305,7 +311,7 @@ export function drawGameOver(ctx, G) {
     ctx.closePath();
     ctx.fill();
   }
-  // Spark dots: mostly left with the shards,
+  // Spark dots: mostly left with the
   ctx.fillStyle = '#ffd166';
   for (const [sx, sy] of [[-52, -6], [44, -18], [50, 16], [-46, 24], [-8, -44], [26, 34]]) {
     ctx.beginPath();
@@ -319,7 +325,7 @@ export function drawGameOver(ctx, G) {
     ctx.fill();
   }
   ctx.restore();
-  // Layered radial impact explosion (Rev 7).
+  // Layered radial impact explosion (Rev
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   let bg = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 62);
@@ -358,7 +364,7 @@ export function drawGameOver(ctx, G) {
     ctx.lineTo(p.x + Math.cos(a) * r1, p.y + Math.sin(a) * r1);
     ctx.stroke();
   }
-  // Heavy ANVIL-RAM serrated tungsten plow on
+  // Heavy ANVIL-RAM serrated tungsten plow
   const ram = G.enemies.find((e) => e.type === 'ram');
   if (ram) {
     ctx.save();
@@ -406,31 +412,59 @@ export function drawGameOver(ctx, G) {
     }
     ctx.restore();
   }
-  // Arcade card 500x290, 88% opacity plaque,
+  // Arcade card 500x310, 88% opacity
   const cx = 620 - 250;
-  const cy = 385 - 145;
+  const cy = 385 - 155;
   // Layered drop shadow (Rev 13): 3
   for (const [e, a] of [[18, 0.14], [10, 0.34], [4, 0.62]]) {
     ctx.fillStyle = `rgba(3,5,10,${a})`;
     ctx.beginPath();
-    ctx.roundRect(cx - e, cy - e, 500 + 2 * e, 290 + 2 * e, 10 + e / 2);
+    ctx.roundRect(cx - e, cy - e, 500 + 2 * e, 310 + 2 * e, 10 + e / 2);
     ctx.fill();
   }
-  ctx.fillStyle = 'rgba(8,11,18,0.88)';
+  // Rev 18: cabinet plaque —
+  const pg = ctx.createLinearGradient(0, cy, 0, cy + 310);
+  pg.addColorStop(0, 'rgba(18,24,38,0.94)');
+  pg.addColorStop(1, 'rgba(7,10,18,0.94)');
+  ctx.fillStyle = pg;
   ctx.beginPath();
-  ctx.roundRect(cx, cy, 500, 290, 10);
+  ctx.roundRect(cx, cy, 500, 310, 10);
   ctx.fill();
   ctx.strokeStyle = '#ff4a3d';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(cx, cy, 500, 290, 10);
+  ctx.roundRect(cx, cy, 500, 310, 10);
   ctx.stroke();
   ctx.strokeStyle = PAL.hudBrass;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.roundRect(cx + 6, cy + 6, 488, 278, 8);
+  ctx.roundRect(cx + 6, cy + 6, 488, 298, 8);
   ctx.stroke();
-  // Rev 15: badge text centered
+  // Riveted brass corner brackets.
+  ctx.strokeStyle = '#d89b2b';
+  ctx.lineWidth = 3;
+  ctx.fillStyle = '#d89b2b';
+  for (const [bx, by, sx, sy] of [[cx + 16, cy + 16, 1, 1], [cx + 484, cy + 16, -1, 1], [cx + 16, cy + 294, 1, -1], [cx + 484, cy + 294, -1, -1]]) {
+    ctx.beginPath();
+    ctx.moveTo(bx + sx * 18, by); ctx.lineTo(bx, by); ctx.lineTo(bx, by + sy * 18);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx, by, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+  // Illuminated dark-gold recessed FINAL
+  ctx.fillStyle = '#05070c';
+  ctx.strokeStyle = 'rgba(216,155,43,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(cx + 60, cy + 88, 380, 76, 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,210,62,0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx + 66, cy + 90); ctx.lineTo(cx + 434, cy + 90);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(cx + 66, cy + 89, 368, 1);
+  ctx.fillStyle = 'rgba(255,209,102,0.22)'; ctx.fillRect(cx + 66, cy + 162, 368, 1);
   ctx.fillStyle = '#0a0e17';
   ctx.strokeStyle = PAL.hudBrass;
   ctx.lineWidth = 2;
@@ -444,39 +478,61 @@ export function drawGameOver(ctx, G) {
   ctx.textBaseline = 'middle';
   ctx.fillText('A R C L A T C H', 620, cy - 3);
   ctx.textBaseline = 'alphabetic';
-  // GAME OVER header (48 px) + FINAL SCORE
-  ctx.fillStyle = '#ff4a3d';
-  ctx.font = F(700, 48);
-  ctx.fillText('GAME OVER', 620, cy + 60);
-  // Primary readout FINAL SCORE.
+  // Rev 26: metallic title + drop-offset
+  const tg=ctx.createLinearGradient(0,cy+28,0,cy+66);tg.addColorStop(0,'#ff6b5c');tg.addColorStop(1,'#e02b2b');ctx.fillStyle='#070a12';ctx.font=F(700,48);ctx.fillText('GAME OVER',621.5,cy+65.5);ctx.fillStyle=tg;ctx.fillText('GAME OVER',620,cy+64);
   ctx.fillStyle = PAL.dim;
   ctx.font = F(700, 15);
-  ctx.fillText('FINAL SCORE', 620, cy + 96);
+  ctx.fillText('FINAL SCORE', 620, cy + 102);
   ctx.fillStyle = '#ffd23e';
   ctx.font = F(700, 54);
-  ctx.fillText(formatScore(s.score), 620, cy + 150);
-  // Run stats row.
+  ctx.fillText(formatScore(s.score), 620, cy + 154);
+  // Rev 18: NEW RECORD / RANK A+ ribbon
+  if (s.score >= s.hi) {
+    ctx.fillStyle = '#d89b2b';
+    ctx.strokeStyle = '#3a2c00';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(620 - 140, cy + 172, 280, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0b0e14';
+    ctx.font = F(800, 12);
+    ctx.fillText('★  NEW RECORD  •  RANK A+  ★', 620, cy + 185);
+  }
+  // Run stats row, with brass separator
   ctx.fillStyle = '#f4f7fb';
   ctx.font = F(700, 18);
-  ctx.fillText(`WAVE ${String(G.waves.wave).padStart(2, '0')}  •  BEST SHEAR ${s.bestShear}×  •  PEAK ×${s.peakMult}`, 620, cy + 184); // Rev 17: × glyph everywhere (was lowercase x)
-  // Cause of death.
-  ctx.fillStyle = '#ff8a9a';
+  const statText = `WAVE ${String(G.waves.wave).padStart(2, '0')}  •  BEST SHEAR ${s.bestShear}×  •  PEAK ×${s.peakMult}`;
+  const sw = ctx.measureText(statText).width;
+  ctx.strokeStyle = 'rgba(216,155,43,0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(620 - sw / 2 - 54, cy + 206); ctx.lineTo(620 - sw / 2 - 14, cy + 206);
+  ctx.moveTo(620 + sw / 2 + 14, cy + 206); ctx.lineTo(620 + sw / 2 + 54, cy + 206);
+  ctx.stroke();
+  ctx.fillText(statText, 620, cy + 212);
+  ctx.fillStyle = '#ff9eb0';
   ctx.font = F(700, 17);
-  ctx.fillText(`DESTROYED BY: ${G.deathReason || 'FOUNDRY HAZARD'}`, 620, cy + 216);
-  // Restart prompt: amber-gold button, pulses
-  const btnA = 0.85 + 0.15 * Math.sin(G.t * 4);
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 3;
+  ctx.fillText(`DESTROYED BY: ${G.deathReason || 'FOUNDRY HAZARD'}`, 620, cy + 242);
+  ctx.restore();
+  // Restart prompt: amber-gold button,
+  const btnA = 0.97 + 0.03 * Math.sin(G.t * 4);
   ctx.save();
   ctx.globalAlpha = btnA;
-  ctx.fillStyle = '#d89b2b';
+  const g2 = ctx.createLinearGradient(0, cy + 254, 0, cy + 294);
+  g2.addColorStop(0, '#f6bf46'); g2.addColorStop(1, '#bf8119');
+  ctx.fillStyle = g2;
   ctx.strokeStyle = '#3a2c00';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(620 - 180, cy + 232, 360, 40, 8);
+  ctx.roundRect(620 - 180, cy + 254, 360, 40, 8);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = '#fff0b3'; ctx.fillRect(620 - 172, cy + 255, 344, 1);
   ctx.fillStyle = '#0b0e14';
   ctx.font = F(700, 19);
-  ctx.fillText('[ SPACE / CLICK ]  PLAY AGAIN', 620, cy + 258);
+  ctx.fillText('[ SPACE / CLICK ]  PLAY AGAIN', 620, cy + 280);
   ctx.restore();
   ctx.restore();
 }

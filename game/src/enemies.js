@@ -19,12 +19,12 @@ export function spawnEnemy(G, type, x, y) {
     hp: s.hp,
     speed: s.speed,
     t: 0,
-    state: 'enter', // enter (telegraph) -> active -> (ram: aim -> charge) / (mortar: lob)
-    stateT: 0.75, // hatch telegraph duration on spawn
+    state: 'enter',
+    stateT: 0.75,
     angle: 0,
     lunging: false,
     biteT: 0,
-    shieldA: 0, // warden shield arc rotation
+    shieldA: 0,
     dead: false,
     flash: 0,
   };
@@ -42,7 +42,7 @@ export function hatchPoint(G) {
   return { x: DECK.x + DECK.w - 14, y: range(G.rng, DECK.y + m, DECK.y + DECK.h - m) };
 }
 
-// Spawn via the nearest hatch door, flash it
+// Spawn via the nearest hatch door, flash
 export function spawnFromHatch(G, type) {
   const hp = hatchPoint(G);
   const e = spawnEnemy(G, type, hp.x, hp.y);
@@ -84,7 +84,7 @@ export function updateEnemies(G, dt) {
       e.x += e.vx * dt;
       e.y += e.vy * dt;
     } else if (e.type === 'cutter') {
-      // Wire-Biter: lunges at the rig; near a
+      // Wire-Biter: lunges at the rig;
       e.angle = angToPlayer;
       const sp = e.lunging ? e.speed * 1.9 : e.speed;
       e.vx = Math.cos(e.angle) * sp;
@@ -141,7 +141,7 @@ export function updateEnemies(G, dt) {
         G.audio.lob();
       }
     } else if (e.type === 'warden') {
-      // Wave Captain: slow advance, rotating
+      // Wave Captain: slow advance,
       e.angle = angToPlayer;
       e.shieldA += dt * 0.9;
       e.x += Math.cos(e.angle) * e.speed * dt;
@@ -149,7 +149,7 @@ export function updateEnemies(G, dt) {
       e.stateT -= dt;
       if (e.stateT <= 0) {
         e.stateT = range(G.rng, 2.6, 3.4);
-        // Warden spawns a pair of beetles as
+        // Warden spawns a pair of beetles
         spawnFromHatch(G, 'beetle');
       }
     }
@@ -177,8 +177,6 @@ export function enemyDeathName(type) {
 }
 
 // Hazard rings expand to 72 px over 1.1 s,
-// Rev 16: G.mortarLock freezes ring fuses (staged warden).
-// Rings always render live at 0.4 / 0.2.
 export function updateHazards(G, dt) {
   for (const r of G.rings) {
     if (!G.mortarLock) r.t += dt;

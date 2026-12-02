@@ -5,7 +5,7 @@ import { mulberry32, range } from './rng.js';
 const TEX_SEED = 20261202;
 
 function shade(hex, amt) {
-  // amt > 0 lightens, < 0 darkens; returns an
+  // amt > 0 lightens, < 0 darkens; returns
   const n = parseInt(hex.slice(1), 16);
   const r = Math.min(255, Math.max(0, (n >> 16) + amt));
   const g = Math.min(255, Math.max(0, ((n >> 8) & 0xff) + amt));
@@ -51,9 +51,6 @@ export function buildDeckTexture() {
     }
   }
 
-  // Rev 17: machined center-bay chamfers — recessed beveled inner plate
-  // edges + a stronger diagonal highlight on the 4 middle plates only,
-  // so the central 55% reads as foundry armor, not flat matte canvas.
   for (const gx of [2, 3]) {
     for (const gy of [1, 2]) {
       const x = DECK.x + gx * plateW, y = DECK.y + gy * plateH;
@@ -70,7 +67,7 @@ export function buildDeckTexture() {
     }
   }
 
-  // Brushed steel grain: alpha 0.006-0.019 so
+  // Brushed steel grain: alpha 0.006-0.019
   for (let i = 0; i < 500; i++) {
     const x = range(rng, DECK.x, DECK.x + DECK.w);
     const y = range(rng, DECK.y, DECK.y + DECK.h);
@@ -141,7 +138,7 @@ export function buildDeckTexture() {
     c.stroke();
   }
 
-  // Bolt rivets at plate corners: dark ring,
+  // Bolt rivets at plate corners: dark
   for (let gx = 0; gx <= 6; gx++) {
     for (let gy = 0; gy <= 4; gy++) {
       const x = DECK.x + gx * plateW;
@@ -161,20 +158,16 @@ export function buildDeckTexture() {
     }
   }
 
-  // Rev 17: inset trenches — 3D recessed pits. Seams/rivets are baked
-  // BEFORE this loop, so the opaque pit fill already suppresses them
-  // inside the box; the frame is drawn cleanly above the baked seams.
+  // Rev 17: inset trenches — 3D recessed
   for (const b of SUB_BAYS) {
     const { x, y, w, h } = b;
-    if (b.seal) continue; // Rev 17: seal is drawn at runtime above the
-    // deck texture (renderer drawFloorSeal) so no seam/rivet can stamp it.
+    if (b.seal) continue;
     c.fillStyle = '#05080e';
     c.beginPath(); c.roundRect(x, y, w, h, 8); c.fill();
     c.strokeStyle = 'rgba(200,210,224,0.16)'; c.lineWidth = 1.5;
     c.beginPath(); c.roundRect(x + 1, y + 1, w - 2, h - 2, 7); c.stroke();
     c.strokeStyle = 'rgba(0,0,0,0.5)';
     c.beginPath(); c.moveTo(x + 8, y + h); c.lineTo(x + w - 8, y + h); c.stroke();
-    // Deep dark inner-wall shadow bevel on all 4 edges (3D recess).
     const bevel = (x0, y0, x1, y1, g0, g1) => {
       const g = c.createLinearGradient(x0, y0, x1, y1);
       g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -186,7 +179,6 @@ export function buildDeckTexture() {
       c.fillStyle = '#141a24'; c.fillRect(x + 12, ly, w - 24, 6);
       c.fillStyle = 'rgba(200,210,224,0.10)'; c.fillRect(x + 12, ly, w - 24, 1);
     }
-    // 2 heavy dark-iron vertical cross-girders across the louvers.
     for (const gx of [x + w / 3, x + (2 * w) / 3]) {
       c.fillStyle = '#0d1119'; c.fillRect(gx - 5, y + 4, 10, h - 8);
       c.fillStyle = 'rgba(200,210,224,0.14)'; c.fillRect(gx - 5, y + 4, 1, h - 8);
@@ -194,7 +186,7 @@ export function buildDeckTexture() {
     }
   }
 
-  // Floor grates: baked recess + slot shadows;
+  // Floor grates: baked recess + slot
   for (const gx of GRATE_XS) {
     for (const gy of [DECK.y + 16, DECK.y + DECK.h - 16]) {
       c.fillStyle = '#0a0e16';
@@ -208,20 +200,20 @@ export function buildDeckTexture() {
     }
   }
 
-  // Perimeter safety-stripe rails: each wall
+  // Perimeter safety-stripe rails: each
   const stripe = 14;
   c.save();
   c.beginPath();
   c.rect(DECK.x - 16, DECK.y - 16, DECK.w + 32, DECK.h + 32);
   c.rect(DECK.x, DECK.y, DECK.w, DECK.h);
   c.clip('evenodd');
-  // Top + bottom bands: vertical brass bars,
+  // Top + bottom bands: vertical brass
   for (let x = DECK.x - 40; x < DECK.x + DECK.w + 40; x += stripe * 2) {
     c.fillStyle = PAL.railBrass;
     c.fillRect(x, DECK.y - 16, stripe, 16);
     c.fillRect(x, DECK.y + DECK.h, stripe, 16);
   }
-  // Left/right bands: horizontal brass bars,
+  // Left/right bands: horizontal brass
   for (let y = DECK.y; y < DECK.y + DECK.h; y += stripe * 2) {
     c.fillStyle = PAL.railBrass;
     c.fillRect(DECK.x - 16, y, 16, stripe);
@@ -231,7 +223,7 @@ export function buildDeckTexture() {
   c.strokeStyle = PAL.railDark;
   c.lineWidth = 4;
   c.strokeRect(DECK.x - 16, DECK.y - 16, DECK.w + 32, DECK.h + 32);
-  // Chamfer highlight on the rail's outer top
+  // Chamfer highlight on the rail's outer
   c.strokeStyle = 'rgba(255,220,140,0.55)';
   c.lineWidth = 2;
   c.beginPath();
@@ -244,7 +236,7 @@ export function buildDeckTexture() {
   c.lineTo(DECK.x + DECK.w + 16, DECK.y + DECK.h + 16);
   c.stroke();
 
-  // Corner arc pylons: quarter-circle plates
+  // Corner arc pylons: quarter-circle
   const corners = [
     [DECK.x - 16, DECK.y - 16, 0],
     [DECK.x + DECK.w + 16, DECK.y - 16, Math.PI / 2],
@@ -279,7 +271,7 @@ export function buildDeckTexture() {
     c.fill();
   }
 
-  // Hatch doors: baked recess + frame + unlit
+  // Hatch doors: baked recess + frame +
   for (const g of HATCH_GATES) {
     const w = g.o === 'h' ? 56 : 16;
     const h = g.o === 'h' ? 16 : 56;
@@ -290,7 +282,7 @@ export function buildDeckTexture() {
     c.strokeStyle = '#3a4358';
     c.lineWidth = 1.5;
     c.stroke();
-    // Unlit amber strobe slots (two short bars
+    // Unlit amber strobe slots (two short
     c.fillStyle = '#4a3410';
     if (g.o === 'h') {
       c.fillRect(g.x - 18, g.y - 2, 12, 4);
@@ -301,7 +293,6 @@ export function buildDeckTexture() {
     }
   }
 
-  // Floor Overcharge Conduits: brass-ringed
   for (const cd of CONDUITS) {
     c.save();
     c.strokeStyle = '#8a6d1f';
@@ -370,6 +361,26 @@ export function buildDeckTexture() {
     c.stroke();
   }
 
+  // Rev 19: center conduit bus — trunk
+  const busGroove = (x, y, w, h) => {
+    c.fillStyle = '#0a0e16';
+    c.beginPath(); c.roundRect(x, y, w, h, 4); c.fill();
+    c.strokeStyle = 'rgba(200,210,224,0.12)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(x + 2, y + 1); c.lineTo(x + w - 2, y + 1); c.stroke();
+    c.strokeStyle = 'rgba(0,0,0,0.45)';
+    c.beginPath(); c.moveTo(x + 2, y + h - 1); c.lineTo(x + w - 2, y + h - 1); c.stroke();
+  };
+  busGroove(260 + CONDUIT_R, 426 - 7, 1020 - CONDUIT_R - (260 + CONDUIT_R), 14);
+  // Vertical spur: same recess, bevels on
+  c.fillStyle = '#0a0e16';
+  c.beginPath(); c.roundRect(640 - 7, 426, 14, 556 - 426, 4); c.fill();
+  c.strokeStyle = 'rgba(200,210,224,0.12)'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(640 - 6, 428); c.lineTo(640 - 6, 554); c.stroke();
+  c.strokeStyle = 'rgba(0,0,0,0.45)';
+  c.beginPath(); c.moveTo(640 + 6, 428); c.lineTo(640 + 6, 554); c.stroke();
+  c.fillStyle = '#1a2233'; c.fillRect(635, 556, 10, 4);
+  c.fillStyle = 'rgba(200,210,224,0.3)'; c.fillRect(635, 556, 10, 1);
+
   // Crisp corner industrial bay brackets
   c.save();
   c.globalAlpha = 0.5;
@@ -384,7 +395,7 @@ export function buildDeckTexture() {
   }
   c.restore();
 
-  // Floor stencil: recessed grate cross-treads
+  // Floor stencil: recessed grate
   c.save();
   c.globalAlpha = 0.12;
   c.strokeStyle = '#3a4358';
@@ -404,7 +415,7 @@ export function buildDeckTexture() {
   }
   c.restore();
 
-  // Warm furnace glow + radial vignette (kept
+  // Warm furnace glow + radial vignette
   const warm = c.createRadialGradient(640, 40, 20, 640, 40, 460);
   warm.addColorStop(0, 'rgba(255,122,26,0.05)');
   warm.addColorStop(0.5, 'rgba(255,122,26,0.018)');

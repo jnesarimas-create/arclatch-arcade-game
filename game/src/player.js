@@ -1,4 +1,3 @@
-// player.js — LATCH-01 movement, fuse-dash invulnerability, graze halo, lives/credits.
 import { DASH_CD, DASH_DIST, DECK, GRAZE_HALO, PAL, PLAYER_R, PLAYER_SPEED } from './constants.js';
 import { clamp, dist } from './rng.js';
 import { moveVector, pressed } from './input.js';
@@ -12,16 +11,16 @@ export function createPlayer() {
     vy: 0,
     r: PLAYER_R,
     angle: -Math.PI / 2,
-    dashT: 0, // remaining dash travel time
-    dashCd: 0, // fuse-dash cooldown
+    dashT: 0,
+    dashCd: 0,
     dashDx: 0,
     dashDy: 0,
     invulnT: 0,
     lives: 3,
     credits: 2,
-    grazeT: 0, // graze halo flash timer
-    grazeCooldown: 0, // per-enemy graze re-arm
-    trail: [], // dash afterimage ribbon: [{x, y, angle, ttl}], newest first
+    grazeT: 0,
+    grazeCooldown: 0,
+    trail: [],
     dead: false,
   };
 }
@@ -34,7 +33,6 @@ export function updatePlayer(G, dt) {
   if (p.grazeT > 0) p.grazeT -= dt;
   if (p.grazeCooldown > 0) p.grazeCooldown -= dt;
 
-  // Fuse Dash: Shift, 110 px invulnerable sidestep along current move dir (or aim).
   if (pressed(input, 'ShiftLeft', 'ShiftRight') && p.dashCd <= 0 && p.dashT <= 0) {
     const mv = moveVector(input);
     let dx = mv.x;
@@ -56,11 +54,9 @@ export function updatePlayer(G, dt) {
     const sp = DASH_DIST / 0.16;
     p.x += p.dashDx * sp * dt;
     p.y += p.dashDy * sp * dt;
-    // Record the dash path for the cobalt afterimage ribbon (3 steps).
     p.trail.unshift({ x: p.x, y: p.y, angle: p.angle, ttl: 0.3 });
     if (p.trail.length > 3) p.trail.pop();
   } else {
-    // Same-frame response: velocity tracks the input vector immediately.
     const mv = moveVector(input);
     p.vx = mv.x * PLAYER_SPEED;
     p.vy = mv.y * PLAYER_SPEED;
@@ -69,13 +65,10 @@ export function updatePlayer(G, dt) {
   }
   p.x = clamp(p.x, DECK.x + p.r, DECK.x + DECK.w - p.r);
   p.y = clamp(p.y, DECK.y + p.r, DECK.y + DECK.h - p.r);
-  // Face the mouse (aim direction) so the rig reads as aiming the pins.
   p.angle = Math.atan2(input.mouseY - p.y, input.mouseX - p.x);
-  // Dash trail fades; staged entries (ttl 9) survive the capture settle.
   for (const tr of p.trail) tr.ttl -= dt;
   p.trail = p.trail.filter((tr) => tr.ttl > 0);
 
-  // Graze: within the 46 px halo of a live threat. Charge lanes are NOT graze sources.
   if (p.invulnT <= 0 && p.grazeCooldown <= 0) {
     let grazed = false;
     for (const e of G.enemies) {
@@ -89,19 +82,17 @@ export function updatePlayer(G, dt) {
       awardGraze(G.scoring);
       p.grazeT = 0.5;
       p.grazeCooldown = 1.2;
-      G.particles.spawnPopup(p.x, p.y - 30, 'GRAZE +150', '#4ef2ff');
+      G.particles.spawnPopup(p.x, p.y - 37, 'GRAZE +150', '#4ef2ff');
       G.audio.blip(1320, 0.05, 'triangle', 0.1);
     }
   }
 }
 
-// Lose a life: 1.2 s invulnerability, 140 px shockwave, mult drops to x1.
 export function damagePlayer(G, reason) {
   const p = G.player;
   if (p.invulnT > 0 || p.dead) return false;
   p.lives -= 1;
   p.invulnT = 1.2;
-  // Losing a life clears the wire so the tier floor can't bounce mult back up.
   G.scoring.mult = 1;
   G.scoring.wireTier = 1;
   G.scoring.fuseT = 0;
@@ -111,7 +102,6 @@ export function damagePlayer(G, reason) {
   G.wire.surge = null;
   G.particles.shockwave(p.x, p.y, 140);
   G.audio.klaxon();
-  // Clear immediate projectiles/rings in the shockwave.
   G.rings = G.rings.filter((r) => dist(r.x, r.y, p.x, p.y) > 140);
   if (p.lives <= 0) {
     p.dead = true;

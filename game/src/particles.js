@@ -1,8 +1,6 @@
-// particles.js — shake, sparks, ribbons, lane-stacked popups.
 import { PAL } from './constants.js';
 import { range } from './rng.js';
 
-// Plasma scorch scars: age toward fully cooled, then drop off the deck.
 export function updateScars(G, dt) {
   for (const s of G.scars) s.age += dt;
   G.scars = G.scars.filter((s) => s.age < s.maxAge);
@@ -11,9 +9,9 @@ export function updateScars(G, dt) {
 export function createParticles(rng) {
   return {
     rng,
-    list: [], // sparks / debris
-    popups: [], // floating score callouts
-    rings: [], // shockwave rings
+    list: [],
+    popups: [],
+    rings: [],
     shakeT: 0,
     shakeMag: 0,
     shakeX: 0,
@@ -48,7 +46,6 @@ export function createParticles(rng) {
       this.shakeMag = Math.max(this.shakeMag, mag);
     },
     spawnPopup(x, y, text, color, glow) {
-      // Lane-stack popups so they never overlap: shift up if a recent popup is near.
       let py = y;
       for (const p of this.popups) {
         if (Math.abs(p.x - x) < 90 && Math.abs(p.y - py) < 22) py -= 24;
@@ -109,7 +106,6 @@ export function createParticles(rng) {
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      // Rev 14: arcade display popups — bold italic gradient + slash flash on SHEAR.
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (const p of this.popups) {
@@ -118,24 +114,21 @@ export function createParticles(rng) {
         ctx.font = 'italic 800 22px "Trebuchet MS", Verdana, sans-serif';
         const w = ctx.measureText(p.text).width;
         if (p.text.includes('SHEAR')) {
-          // Rev 16: tightened centred high-contrast slash streak (dark halo + gold flare).
           ctx.save();
           ctx.globalAlpha = a * 0.85;
-          ctx.fillStyle = '#090d16';
+          const ug = ctx.createLinearGradient(p.x - w / 2 - 24, 0, p.x + w / 2 + 24, 0); ug.addColorStop(0, 'rgba(6,9,16,0)'); ug.addColorStop(0.14, 'rgba(6,9,16,0.78)'); ug.addColorStop(0.86, 'rgba(6,9,16,0.78)'); ug.addColorStop(1, 'rgba(6,9,16,0)'); ctx.fillStyle = ug;
           ctx.beginPath();
-          ctx.moveTo(p.x - w / 2 - 20, p.y + 12);
-          ctx.lineTo(p.x + w / 2 + 20, p.y - 12);
-          ctx.lineTo(p.x + w / 2 + 20, p.y - 4);
-          ctx.lineTo(p.x - w / 2 - 20, p.y + 20);
-          ctx.closePath();
+          ctx.roundRect(p.x - w / 2 - 24, p.y - 13, w + 48, 38, 10);
           ctx.fill();
           ctx.globalAlpha = a * 0.95;
           ctx.fillStyle = '#ffd166';
           ctx.beginPath();
-          ctx.moveTo(p.x - w / 2 - 16, p.y + 6);
-          ctx.lineTo(p.x + w / 2 + 16, p.y - 12);
-          ctx.lineTo(p.x + w / 2 + 24, p.y - 6);
-          ctx.lineTo(p.x - w / 2 - 8, p.y + 12);
+          ctx.moveTo(p.x - w / 2 - 20, p.y + 19);
+          ctx.lineTo(p.x - w / 2 + 8, p.y + 14);
+          ctx.lineTo(p.x + w / 2 - 8, p.y + 14);
+          ctx.lineTo(p.x + w / 2 + 20, p.y + 19);
+          ctx.lineTo(p.x + w / 2 - 8, p.y + 24);
+          ctx.lineTo(p.x - w / 2 + 8, p.y + 24);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
