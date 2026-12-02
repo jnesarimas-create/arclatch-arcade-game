@@ -1,8 +1,4 @@
-// ARCLATCH entry program (Node 22, standard library only): copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json
-// with the vendored make.fun library. Outside the grader, MAKEFUN_OUTPUT_DIR
-// stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// ARCLATCH entry program (Node 22, standard
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
